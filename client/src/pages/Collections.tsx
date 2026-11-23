@@ -1,3 +1,4 @@
+import { COLLECTIONS_PAGE_SIZE } from '../lib/gridPagination'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import {
@@ -31,7 +32,7 @@ export default function Collections() {
   const { t } = useI18n()
   const [params, setParams] = useSearchParams()
   const selectedId = Number(params.get('collection')) || null
-  const { gridRef, pageSize, remainingHeight } = useGridPageSize(48)
+  const { gridRef, pageSize, remainingHeight } = useGridPageSize(COLLECTIONS_PAGE_SIZE)
   const [collections, setCollections] = useState<Collection[]>([])
   const [tagFacets, setTagFacets] = useState<FacetItem[]>([])
   const [works, setWorks] = useState<Work[]>([])

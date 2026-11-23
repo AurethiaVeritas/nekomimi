@@ -1,3 +1,6 @@
+import { LatestRequest } from '../lib/latestRequest'
+import { recoverScanConnection } from '../lib/scanRecovery'
+import { INITIAL_LOG_LIMIT, MAX_VISIBLE_LOG_ENTRIES, subscribeServerLogs } from '../lib/serverLogs'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { getSettings, getActiveScan, getLogs, setSettings, checkProxyConnection, invalidateWorksCache } from '../lib/api'
@@ -166,11 +169,14 @@ export default function Settings() {
   const [enabledLogLevels, setEnabledLogLevels] = useState<Record<LogLevel, boolean>>({ info: true, warn: true, error: true })
   const logsEndRef = useRef<HTMLDivElement | null>(null)
   const terminalBodyRef = useRef<HTMLDivElement | null>(null)
-  const logStreamRef = useRef<EventSource | null>(null)
+  const mountedRef = useRef(false)
+  const scanRecoveryRef = useRef(new LatestRequest())
 
   useEffect(() => {
     let mounted = true
+    mountedRef.current = true
     getSettings().then(s => {
+      if (!mounted) return
       if (typeof s.autoplayFolder === 'boolean') setAutoplayFolder(s.autoplayFolder)
       if (Array.isArray(s.defaultScanPaths)) setScanPathsText(s.defaultScanPaths.join('\n'))
       if (typeof s.lastScanAt === 'string') setLastScanAt(s.lastScanAt)
@@ -191,44 +197,44 @@ export default function Settings() {
           error: s.serverLogLevels.includes('error'),
         })
       }
-    }).catch(e => setErr(getErrorMessage(e))).finally(async () => {
+    }).catch(e => { if (mounted) setErr(getErrorMessage(e)) }).finally(async () => {
       if (!mounted) return
       setLoading(false)
       // Auto-attach to an active scan if present
       try {
         const { jobId } = await getActiveScan()
-        if (jobId) attachToScanRef.current(jobId)
+        if (mounted && jobId && !esRef.current) attachToScanRef.current(jobId)
       } catch (_) { }
     })
     return () => {
       mounted = false
+      mountedRef.current = false
+      scanRecoveryRef.current.cancel()
       try { esRef.current?.close?.() } catch { }
       esRef.current = null
-      try { logStreamRef.current?.close?.() } catch { }
-      logStreamRef.current = null
     }
   }, [])
 
-  const handleScanConnectionError = async () => {
+  const handleScanConnectionError = async (streamError: string) => {
+    const signal = scanRecoveryRef.current.start()
     try { esRef.current?.close() } catch { }
     esRef.current = null
 
-    // Attempt to reconnect if scan is still running
-    try {
-      const { jobId, status } = await getActiveScan() as { jobId: string; status: string }
-      if (jobId && status === 'running') {
-        // Re-attach
-        attachToScan(jobId)
-        return
-      }
-    } catch { }
-
-    setErr('Connection lost; scan continues on server')
-    setScanning(true)
+    const recovery = await recoverScanConnection(getActiveScan, signal)
+    if (!recovery || !mountedRef.current || esRef.current) return
+    if (recovery.state === 'running') {
+      attachToScan(recovery.jobId)
+      return
+    }
+    setErr(streamError || (recovery.state === 'idle'
+      ? t('Connection lost; no scan is running')
+      : t('Connection lost; scan continues on server')))
+    setScanning(recovery.state === 'unknown')
   }
 
   const bindScanStream = (es: EventSource, fallbackMode: ScanStatusMode) => {
     let currentMode = fallbackMode
+    let streamError = ''
     const accum = { imported: 0, errors: 0, updated: 0, markedMissing: 0 }
     es.addEventListener('start', (ev) => {
       try {
@@ -260,6 +266,7 @@ export default function Settings() {
     es.addEventListener('scan_error', (ev) => {
       try {
         const d = JSON.parse(ev.data)
+        if (typeof d.error === 'string') streamError = d.error
         currentMode = resolveScanMode(d.mode, currentMode)
         if (typeof d.errors === 'number') accum.errors = d.errors
       } catch { /* ignore */ }
@@ -283,10 +290,14 @@ export default function Settings() {
       try { es.close() } catch { }
       esRef.current = null
     })
-    es.onerror = handleScanConnectionError
+    es.onerror = () => {
+      if (mountedRef.current && esRef.current === es) void handleScanConnectionError(streamError)
+    }
   }
 
   const attachToScan = (jobId: string) => {
+    if (!mountedRef.current) return
+    scanRecoveryRef.current.cancel()
     try { esRef.current?.close?.() } catch { }
     esRef.current = null
     setErr('')
@@ -303,10 +314,11 @@ export default function Settings() {
     setScanMsg('')
     try {
       const { jobId } = await getActiveScan()
+      if (!mountedRef.current) return
       if (jobId) { attachToScan(jobId); return }
     } catch { }
     try {
-      if (esRef.current) return
+      if (!mountedRef.current || esRef.current) return
       const es = new EventSource(withBasePath(url))
       esRef.current = es
       setScanning(true)
@@ -377,7 +389,8 @@ export default function Settings() {
 
   // Apply-and-save helpers for immediate settings
   const savePartial = async (patch: Partial<SettingsType>) => {
-    try { await setSettings(patch) } catch { /* silently ignore */ }
+    setSaveErr('')
+    try { await setSettings(patch) } catch (error) { setSaveErr(getErrorMessage(error)) }
   }
 
   const changeTheme = (v: ThemePref) => {
@@ -390,67 +403,29 @@ export default function Settings() {
     setAutoplayFolder(!!on); savePartial({ autoplayFolder: !!on })
   }
 
+  useEffect(() => subscribeServerLogs({
+    loadHistory: signal => getLogs(INITIAL_LOG_LIMIT, signal),
+    openStream: () => new EventSource(withBasePath('/api/logs/stream?history=false')),
+    onHistory: setLogs,
+    onEntry: log => setLogs(previous => [...previous, log].slice(-MAX_VISIBLE_LOG_ENTRIES)),
+    onError: error => console.error('Failed to load server logs:', error),
+  }), [])
+
+  // Scroll after React commits log rows; no per-message timers survive unmount.
   useEffect(() => {
-    ;(async () => {
-      try {
-        const data = await getLogs(200) as { logs: LogEntry[] }
-        setLogs(data.logs || [])
-        setTimeout(() => {
-          if (terminalBodyRef.current) {
-            terminalBodyRef.current.scrollTop = terminalBodyRef.current.scrollHeight
-          }
-        }, 100)
-      } catch (e) {
-        console.error('Failed to load logs:', e)
-      }
-
-      try {
-        if (logStreamRef.current) return
-        const es = new EventSource(withBasePath('/api/logs/stream?history=false'))
-        logStreamRef.current = es
-
-        es.onmessage = (ev: MessageEvent) => {
-          try {
-            const log = JSON.parse(ev.data) as LogEntry
-            setLogs(prev => {
-              const updated = [...prev, log]
-              // Keep only last 500 logs in memory
-              return updated.slice(-500)
-            })
-            setTimeout(() => {
-              if (terminalBodyRef.current) {
-                terminalBodyRef.current.scrollTop = terminalBodyRef.current.scrollHeight
-              }
-            }, 10)
-          } catch { }
-        }
-
-        es.onerror = () => {
-          try { es.close() } catch { }
-          logStreamRef.current = null
-        }
-      } catch (e) {
-        console.error('Failed to start log stream:', e)
-      }
-    })()
-
-    return () => {
-      try { logStreamRef.current?.close?.() } catch { }
-      logStreamRef.current = null
-    }
-  }, [])
+    const terminal = terminalBodyRef.current
+    if (terminal) terminal.scrollTop = terminal.scrollHeight
+  }, [logs, loading])
 
   const clearLogs = () => {
     setLogs([])
   }
 
   const toggleLogLevel = (level: LogLevel) => {
-    setEnabledLogLevels(prev => {
-      const next = { ...prev, [level]: !prev[level] }
-      const serverLogLevels = (Object.keys(next) as LogLevel[]).filter(candidate => next[candidate])
-      void savePartial({ serverLogLevels })
-      return next
-    })
+    const next = { ...enabledLogLevels, [level]: !enabledLogLevels[level] }
+    setEnabledLogLevels(next)
+    const serverLogLevels = (Object.keys(next) as LogLevel[]).filter(candidate => next[candidate])
+    void savePartial({ serverLogLevels })
   }
 
   if (loading) return <div className="card">{t('Loading…')}</div>

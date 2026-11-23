@@ -9,8 +9,14 @@ import QueuePanel from "./QueuePanel";
 import { useI18n } from "../lib/i18n";
 import Modal from "../components/Modal";
 
-const MAX_VOLUME = 2;
-const SAFE_VOLUME = 1;
+import { MAX_VOLUME, SAFE_VOLUME, SEEK_STEP_SECONDS, VOLUME_KEYBOARD_STEP, VOLUME_SLIDER_STEP, SEEK_SLIDER_STEP_SECONDS } from './playbackConfig';
+
+// Keep this query aligned with the desktop layout in PlayerBar.css.
+const DESKTOP_MEDIA_QUERY = '(min-width: 640px)';
+const SCROLL_SETTLE_DELAY_MS = 350;
+const SCROLL_DIRECTION_THRESHOLD_PX = 10;
+const SCROLL_TOP_EXPAND_THRESHOLD_PX = 12;
+const EXPANDED_BUBBLE_PADDING_PX = 18;
 const VOLUME_SNAP_POINTS = [0.5, SAFE_VOLUME] as const;
 // A 0.06 volume range is about 3% of the slider's full travel.
 const VOLUME_SNAP_RADIUS = 0.06;
@@ -30,7 +36,6 @@ export default function PlayerBar() {
 	const audioRef = useRef<HTMLAudioElement | null>(null);
 	const barRef = useRef<HTMLDivElement | null>(null);
 	const volumeSliderPointerActiveRef = useRef(false);
-	const [, setProgress] = useState(0);
 	const [curSec, setCurSec] = useState(0);
 	const [durSec, setDurSec] = useState(0);
 	const [pendingBoostedVolume, setPendingBoostedVolume] = useState<
@@ -47,12 +52,12 @@ export default function PlayerBar() {
 	const [showQueue, setShowQueue] = useState(false);
 	const [isSmall, setIsSmall] = useState(() =>
 		typeof window !== "undefined"
-			? !window.matchMedia("(min-width: 640px)").matches
+			? !window.matchMedia(DESKTOP_MEDIA_QUERY).matches
 			: true,
 	);
 	const [expanded, setExpanded] = useState(() =>
 		typeof window !== "undefined"
-			? window.matchMedia("(min-width: 640px)").matches
+			? window.matchMedia(DESKTOP_MEDIA_QUERY).matches
 			: true,
 	);
 	const [showMobileVolume, setShowMobileVolume] = useState(false);
@@ -65,7 +70,7 @@ export default function PlayerBar() {
 		if (!isSmall) return;
 		let lastY = window.scrollY;
 		let accumulated = 0;
-		const ignoreUntil = Date.now() + 350;
+		const ignoreUntil = Date.now() + SCROLL_SETTLE_DELAY_MS;
 		const onScroll = () => {
 			const y = Math.max(0, window.scrollY);
 			const delta = y - lastY;
@@ -73,8 +78,8 @@ export default function PlayerBar() {
 			if (Date.now() < ignoreUntil || showQueue) { accumulated = 0; return; }
 			if (Math.sign(delta) !== Math.sign(accumulated)) accumulated = 0;
 			accumulated += delta;
-			if (Math.abs(accumulated) < 10) return;
-			setExpanded(accumulated < 0 || y <= 12);
+			if (Math.abs(accumulated) < SCROLL_DIRECTION_THRESHOLD_PX) return;
+			setExpanded(accumulated < 0 || y <= SCROLL_TOP_EXPAND_THRESHOLD_PX);
 			accumulated = 0;
 		};
 		window.addEventListener('scroll', onScroll, { passive: true });
@@ -116,7 +121,7 @@ export default function PlayerBar() {
 		const update = () => {
 			bubble.style.setProperty(
 				"--player-expanded-height",
-				`${content.offsetHeight + 18}px`,
+				`${content.offsetHeight + EXPANDED_BUBBLE_PADDING_PX}px`,
 			);
 		};
 		update();
@@ -156,7 +161,7 @@ export default function PlayerBar() {
 	};
 
 	useEffect(() => {
-		const mq = window.matchMedia("(min-width: 640px)");
+		const mq = window.matchMedia(DESKTOP_MEDIA_QUERY);
 		const handler = (e: MediaQueryListEvent) => {
 			setIsSmall(!e.matches);
 			if (e.matches) setExpanded(true);
@@ -252,16 +257,16 @@ export default function PlayerBar() {
 
 			if (key === "arrowright") {
 				e.preventDefault();
-				jump(10);
+				jump(SEEK_STEP_SECONDS);
 			} else if (key === "arrowleft") {
 				e.preventDefault();
-				jump(-10);
+				jump(-SEEK_STEP_SECONDS);
 			} else if (key === "arrowup") {
 				e.preventDefault();
-				requestVolume(volume + 0.05);
+				requestVolume(volume + VOLUME_KEYBOARD_STEP);
 			} else if (key === "arrowdown") {
 				e.preventDefault();
-				requestVolume(volume - 0.05);
+				requestVolume(volume - VOLUME_KEYBOARD_STEP);
 			} else if ((key === " " || key === "k") && currentTrack) {
 				e.preventDefault();
 				setPlaying((p) => !p);
@@ -305,7 +310,6 @@ export default function PlayerBar() {
 	// Reset progress display when queue is cleared
 	useEffect(() => {
 		if (!currentTrack) {
-			setProgress(0);
 			setCurSec(0);
 			setDurSec(0);
 		}
@@ -333,7 +337,6 @@ export default function PlayerBar() {
 		if (!a?.duration) return;
 		setCurSec(a.currentTime);
 		setDurSec(a.duration);
-		setProgress((a.currentTime / a.duration) * 100);
 		// Persist playback position periodically
 		try {
 			const url = currentTrack?.url;
@@ -478,7 +481,7 @@ export default function PlayerBar() {
 				<button
 					type="button"
 					className="player-control"
-					onClick={() => jump(-10)}
+					onClick={() => jump(-SEEK_STEP_SECONDS)}
 					disabled={!currentTrack}
 					aria-label={t("Back 10 seconds")}
 					title={t("Back 10 seconds")}
@@ -489,7 +492,7 @@ export default function PlayerBar() {
 				<button
 					type="button"
 					className="player-control"
-					onClick={() => jump(10)}
+					onClick={() => jump(SEEK_STEP_SECONDS)}
 					disabled={!currentTrack}
 					aria-label={t("Forward 10 seconds")}
 					title={t("Forward 10 seconds")}
@@ -514,7 +517,7 @@ export default function PlayerBar() {
 					type="range"
 					min="0"
 					max={Math.max(1, durSec)}
-					step="0.5"
+					step={SEEK_SLIDER_STEP_SECONDS}
 					value={curSec}
 					disabled={!currentTrack || !durSec}
 					onChange={(e) => seek(e.target.value)}
@@ -533,7 +536,7 @@ export default function PlayerBar() {
 						type="range"
 						min="0"
 						max={MAX_VOLUME}
-						step="0.01"
+						step={VOLUME_SLIDER_STEP}
 						value={volume}
 						onPointerDown={() => {
 							volumeSliderPointerActiveRef.current = true;

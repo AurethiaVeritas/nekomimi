@@ -33,7 +33,10 @@ describe('db work updates', () => {
     await setCollectionWorkMembership(1, deleted.id, 910011, true);
     await deleteCollection(1, deleted.id);
     await flushDatabase();
-    const SQL = await initSqlJs({ locateFile: file => require.resolve(`sql.js/dist/${file}`) });
+    const SQL = await initSqlJs({
+      locateFile: file => require.resolve(`sql.js/dist/${file}`),
+      useOldExtensionFunctions: true,
+    });
     const snapshot = new SQL.Database(fs.readFileSync(path.join(process.env.DATA_DIR!, 'nekomimi.db')));
     try {
       const statement = snapshot.prepare('SELECT COUNT(*) AS count FROM collection_works WHERE collection_id = ?');

@@ -196,7 +196,7 @@
 .app-mobile-nav .btn.btn-primary:hover {
   background: var(--color-accent);
   border-color: var(--color-accent-light);
-  color: var(--color-text-invert);
+  color: var(--color-on-accent);
 }
 
 .light .app-sidebar .btn.btn-primary,
@@ -207,7 +207,7 @@
 .light .app-mobile-nav .btn.btn-primary:hover {
   background: var(--color-accent);
   border-color: var(--color-accent);
-  color: #ffffff;
+  color: var(--color-on-accent);
 }
 
 /* Also match React Router active links via aria-current for robustness */
@@ -217,7 +217,7 @@
 .app-mobile-nav a[aria-current="page"]:hover {
   background: var(--color-accent);
   border-color: var(--color-accent-light);
-  color: var(--color-text-invert);
+  color: var(--color-on-accent);
 }
 
 .light .app-sidebar a[aria-current="page"],
@@ -226,7 +226,7 @@
 .light .app-mobile-nav a[aria-current="page"]:hover {
   background: var(--color-accent);
   border-color: var(--color-accent);
-  color: #ffffff;
+  color: var(--color-on-accent);
 }
 
 .app-sidebar__title {
@@ -258,8 +258,8 @@
   filter: none;
 }
 
-.light .btn-primary .app-nav__icon {
-  filter: invert(1);
+.btn-primary .app-nav__icon {
+  filter: none;
 }
 
 .app-mobile-nav-toggle {

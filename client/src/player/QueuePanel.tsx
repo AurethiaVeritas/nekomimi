@@ -4,6 +4,10 @@ import { useI18n } from "../lib/i18n";
 import { usePlayer } from "./PlayerContext";
 import PlayerIcon from "./PlayerIcon";
 
+const OPEN_FOCUS_DELAY_MS = 320
+const DRAG_SCROLL_EDGE_PX = 40
+const DRAG_SCROLL_STEP_PX = 8
+
 export default function QueuePanel({
 	open,
 	onClose,
@@ -29,7 +33,7 @@ export default function QueuePanel({
 		const focusTimer = window.setTimeout(() => {
 			if (!panelRef.current?.contains(document.activeElement))
 				closeRef.current?.focus();
-		}, 320);
+		}, OPEN_FOCUS_DELAY_MS);
 		const handleKey = (event: KeyboardEvent) => {
 			if (event.key === "Escape") {
 				event.preventDefault();
@@ -59,8 +63,8 @@ export default function QueuePanel({
 			const list = listRef.current;
 			if (!state || !list) return;
 			const bounds = list.getBoundingClientRect();
-			if (state.y < bounds.top + 40) list.scrollTop -= 8;
-			else if (state.y > bounds.bottom - 40) list.scrollTop += 8;
+			if (state.y < bounds.top + DRAG_SCROLL_EDGE_PX) list.scrollTop -= DRAG_SCROLL_STEP_PX;
+			else if (state.y > bounds.bottom - DRAG_SCROLL_EDGE_PX) list.scrollTop += DRAG_SCROLL_STEP_PX;
 			const rows = Array.from(
 				list.querySelectorAll<HTMLElement>("[data-queue-index]"),
 			);

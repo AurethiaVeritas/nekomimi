@@ -1,3 +1,4 @@
+import { formatSseEvent } from './sse';
 import express from 'express';
 import { performImportWorkFromDLsite, type ImportWorkOptions } from './workImport';
 import { ensureCoverDirExists } from './workCovers';
@@ -480,8 +481,7 @@ const SSE_HEADERS = {
 };
 
 function writeSseEvent(res: Response, event: string, data: unknown): void {
-  res.write(`event: ${event} \n`);
-  res.write(`data: ${JSON.stringify(data)} \n\n`);
+  res.write(formatSseEvent(event, data));
 }
 
 function sendSseError(res: Response, message: string): void {

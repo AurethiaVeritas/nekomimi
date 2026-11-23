@@ -1,0 +1,57 @@
+/* Shared by library, search/collections, circle detail, and circle overview.
+   Keep pixel units for --work-card-details-height: useGridPageSize reads it to
+   reserve accurate card and scroll space without duplicating CSS breakpoints. */
+:is(.home-grid, .search-results-grid, .circle-grid, .circles-grid) {
+  --library-card-min-width: 160px;
+  --work-card-details-height: 200px;
+  display: grid;
+  min-width: 0;
+  column-gap: var(--space-md);
+  row-gap: var(--space-lg);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--library-card-min-width)), 1fr));
+}
+
+@media (min-width: 480px) {
+  :is(.home-grid, .search-results-grid, .circle-grid, .circles-grid) {
+    --library-card-min-width: 200px;
+    --work-card-details-height: 260px;
+    column-gap: var(--space-lg);
+    row-gap: calc(var(--space-xl) * 1.5);
+  }
+}
+
+@media (min-width: 640px) {
+  :is(.home-grid, .search-results-grid, .circle-grid, .circles-grid) {
+    --library-card-min-width: 220px;
+  }
+}
+
+@media (min-width: 768px) {
+  :is(.home-grid, .search-results-grid, .circle-grid, .circles-grid) {
+    --library-card-min-width: 240px;
+  }
+}
+
+@media (min-width: 1024px) {
+  :is(.home-grid, .search-results-grid, .circle-grid, .circles-grid) {
+    --library-card-min-width: 280px;
+  }
+}
+
+@media (min-width: 1280px) {
+  :is(.home-grid, .search-results-grid, .circle-grid, .circles-grid) {
+    --library-card-min-width: 320px;
+  }
+}
+
+@media (min-width: 1536px) {
+  :is(.home-grid, .search-results-grid, .circle-grid, .circles-grid) {
+    --library-card-min-width: 360px;
+  }
+}
+
+@media (min-width: 1920px) {
+  :is(.home-grid, .search-results-grid, .circle-grid, .circles-grid) {
+    --library-card-min-width: 400px;
+  }
+}

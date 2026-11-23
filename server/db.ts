@@ -39,6 +39,8 @@ async function init() {
   if (!SQL) {
     SQL = await initSqlJs({
       locateFile: (file) => require.resolve(`sql.js/dist/${file}`),
+      // Preserve sql.js's existing default for legacy extension functions.
+      useOldExtensionFunctions: true,
     });
   }
   if (!db && SQL) {

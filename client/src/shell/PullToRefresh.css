@@ -93,7 +93,7 @@
 .light .ptr-indicator .ptr-inner {
   background: rgba(255, 255, 255, 0.82);
   border-color: rgba(226, 232, 240, 0.9);
-  color: var(--color-text-invert);
+  color: var(--color-text);
 }
 
 .light .ptr-indicator .ptr-arrow,

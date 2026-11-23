@@ -218,6 +218,7 @@ Scanning
   - Starts a scan job and returns `{ jobId, status }`. Uses query/default paths.
 - GET `/api/scan/stream`
   - Server‑Sent Events (SSE) live stream for a new or existing job.
+  - Event names match the names below exactly. A startup failure sends `scan_error` and closes the stream without a `done` event.
   - Query params mirror `/api/scan` (`path`, `language`, `dryRun`, `newOnly`, `metadataOnly`).
   - `newOnly` defaults to `true`; pass `newOnly=false` for manual re-scan of existing works.
   - Pass `metadataOnly=true` to update metadata for existing works only.

@@ -1,3 +1,4 @@
+import { WORKS_PAGE_SIZE } from '../lib/gridPagination'
 import { startTransition, useCallback, useEffect, useRef, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { listWorks, getWorksCache } from '../lib/api'
@@ -24,7 +25,7 @@ export default function Circle() {
   let circleName = params?.name || ''
   try { circleName = decodeURIComponent(circleName) } catch { }
   const [sort, setSort] = useState<'release_desc' | 'release_asc' | 'title_asc' | 'title_desc'>('release_desc') // release_desc|release_asc|title_asc|title_desc
-  const { gridRef, pageSize, remainingHeight } = useGridPageSize(24)
+  const { gridRef, pageSize, remainingHeight } = useGridPageSize(WORKS_PAGE_SIZE)
   const queryOptions = circleName && pageSize ? { page: 1, pageSize, circles: [circleName], sort } : null
   const initialCache = queryOptions ? (getWorksCache(queryOptions) as ListResponse | null) : null
   const [results, setResults] = useState<WorkListItem[]>(() => (initialCache?.items as WorkListItem[] | undefined) || [])

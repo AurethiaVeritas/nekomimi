@@ -1,3 +1,5 @@
+import { DEFAULT_VOLUME, SAFE_VOLUME } from './playbackConfig.js';
+
 export type PlayerTrack = {
   url: string;
   title?: string;
@@ -88,6 +90,6 @@ export function restorePlayerVolume(getStorage: GetStorage = defaultStorage): nu
     const raw = getStorage().getItem('player.volume');
     const volume = raw === null ? NaN : Number(raw);
     // Amplification requires a fresh warning after every page load.
-    return Number.isFinite(volume) ? Math.min(1, Math.max(0, volume)) : 0.8;
-  } catch { return 0.8; }
+    return Number.isFinite(volume) ? Math.min(SAFE_VOLUME, Math.max(0, volume)) : DEFAULT_VOLUME;
+  } catch { return DEFAULT_VOLUME; }
 }

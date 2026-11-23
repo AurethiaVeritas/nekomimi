@@ -1,3 +1,5 @@
+@import './styles/libraryGrid.css';
+
 :root {
   color-scheme: light dark;
   --color-bg: #0f172a;
@@ -14,7 +16,7 @@
   --color-text: #e2e8f0;
   --color-text-muted: #94a3b8;
   --color-text-soft: #cbd5f5;
-  --color-text-invert: #0f172a;
+  --color-on-accent: #0f172a;
   --color-accent: #22d3ee;
   --color-accent-strong: #0e7490;
   --color-accent-light: #67e8f9;
@@ -34,6 +36,8 @@
   --space-md: 0.75rem;
   --space-lg: 1rem;
   --space-xl: 1.5rem;
+  --space-2xl: 2rem;
+  --space-3xl: 3rem;
   --transition-fast: 120ms ease;
   --transition-base: 180ms ease;
   --playerbar-height: calc(4.5rem + constant(safe-area-inset-bottom));
@@ -55,7 +59,6 @@
   --color-text: #0f172a;
   --color-text-muted: #475569;
   --color-text-soft: #1e293b;
-  --color-text-invert: #ffffff;
   --color-accent: #06b6d4;
   --color-accent-strong: #0e7490;
   --color-accent-light: #22d3ee;
@@ -367,7 +370,7 @@ a:hover {
 .btn-primary {
   background: var(--color-accent);
   border-color: var(--color-accent-light);
-  color: var(--color-text-invert);
+  color: var(--color-on-accent);
 }
 
 .btn-primary:hover {
@@ -412,10 +415,6 @@ a:hover {
 
 .light .btn:not(.btn-primary):hover {
   background: var(--color-surface);
-}
-
-.light .btn-primary {
-  color: #ffffff;
 }
 
 .btn-red {
@@ -659,7 +658,7 @@ a:hover {
 
 .seg__btn.is-active {
   background: var(--color-accent);
-  color: var(--color-text-invert);
+  color: var(--color-on-accent);
 }
 
 .seg__btn.is-active:hover {
@@ -762,7 +761,7 @@ a:hover {
 .chk.is-checked .chk__box {
   background: var(--color-accent);
   border-color: var(--color-accent-light);
-  color: var(--color-text-invert);
+  color: var(--color-on-accent);
 }
 
 .chk:hover .chk__box {

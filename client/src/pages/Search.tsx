@@ -1,3 +1,4 @@
+import { WORKS_PAGE_SIZE } from '../lib/gridPagination'
 import { useCallback, useEffect, useMemo, useRef, useState, startTransition } from 'react'
 import { listWorks, listWorkFacets, getWorksCache, getWorkFacetsCache } from '../lib/api'
 import { useSearchParams } from 'react-router-dom'
@@ -29,6 +30,9 @@ import { ALL_AGE_RATINGS, ageRatingsLabel, normalizeAgeRatings, ratingsFromConte
 import type { AgeRating, NsfwFilter, Work, FacetItem, Facets, PageInfo, PageEntry, QuickSearchItem } from '../types'
 import type { PaginatedResponse, PaginationState } from '../lib/paginationState'
 import './Search.css'
+
+const AUTOCOMPLETE_LIMIT = 12
+const FILTER_OPTIONS_LIMIT = 100
 
 const STATE_PREFIX = 'search:state:'
 const SEARCH_SORT_OPTIONS = [
@@ -129,7 +133,7 @@ export default function Search() {
   const requestTokenRef = useRef(0)
   const persistedRef = useRef<{ key: string | null; value: PersistedState | null }>({ key: null, value: null })
   const facetRequestTokenRef = useRef(0)
-  const { gridRef, pageSize, remainingHeight } = useGridPageSize(24)
+  const { gridRef, pageSize, remainingHeight } = useGridPageSize(WORKS_PAGE_SIZE)
   const setListGridRef = useCallback((grid: HTMLDivElement | null) => {
     listRef.current = grid
     gridRef(grid)
@@ -400,7 +404,7 @@ export default function Search() {
         if ((b.count || 0) !== (a.count || 0)) return (b.count || 0) - (a.count || 0)
         return a.name.localeCompare(b.name)
       })
-      .slice(0, 12)
+      .slice(0, AUTOCOMPLETE_LIMIT)
   }, [quickQ, circles, tags, vas])
 
   const updateMulti = (key: string, values: string[]): void => {
@@ -552,7 +556,7 @@ export default function Search() {
             {works.length > 0 && (
               <GridLoadingSpace
                 sentinelRef={bottomSentinelRef}
-                height={remainingHeight(pageInfo.total - (pageInfo.maxPage || 0) * (pageInfo.pageSize || pageSize || 24), !initialLoading && pageInfo.hasNext)}
+                height={remainingHeight(pageInfo.total - (pageInfo.maxPage || 0) * (pageInfo.pageSize || pageSize || WORKS_PAGE_SIZE), !initialLoading && pageInfo.hasNext)}
                 loading={loadingNext && !initialLoading}
               />
             )}
@@ -753,7 +757,7 @@ function FiltersContent({
           onChange={e => setCircleQuery(e.target.value)}
         />
         <div className="search-filter-list">
-          {circleOptions.slice(0, 100).map(c => (
+          {circleOptions.slice(0, FILTER_OPTIONS_LIMIT).map(c => (
             // biome-ignore lint/a11y/noLabelWithoutControl: Checkbox renders the labelable button control.
             <label key={c.name} className="search-filter-option">
               <Checkbox
@@ -767,8 +771,8 @@ function FiltersContent({
           {circleOptions.length === 0 && (
             <div className="search-filter-empty">{t('No circles found')}</div>
           )}
-          {circleOptions.length > 100 && (
-            <div className="search-filter-info">Showing 100 of {circleOptions.length} circles. Refine your search.</div>
+          {circleOptions.length > FILTER_OPTIONS_LIMIT && (
+            <div className="search-filter-info">Showing {FILTER_OPTIONS_LIMIT} of {circleOptions.length} circles. Refine your search.</div>
           )}
         </div>
       </div>
@@ -792,7 +796,7 @@ function FiltersContent({
           onChange={e => setTagQuery(e.target.value)}
         />
         <div className="search-filter-list">
-          {tagOptions.slice(0, 100).map(t => (
+          {tagOptions.slice(0, FILTER_OPTIONS_LIMIT).map(t => (
             // biome-ignore lint/a11y/noLabelWithoutControl: Checkbox renders the labelable button control.
             <label key={t.name} className="search-filter-option">
               <Checkbox
@@ -806,8 +810,8 @@ function FiltersContent({
           {tagOptions.length === 0 && (
             <div className="search-filter-empty">{t('No tags found')}</div>
           )}
-          {tagOptions.length > 100 && (
-            <div className="search-filter-info">Showing 100 of {tagOptions.length} tags. Refine your search.</div>
+          {tagOptions.length > FILTER_OPTIONS_LIMIT && (
+            <div className="search-filter-info">Showing {FILTER_OPTIONS_LIMIT} of {tagOptions.length} tags. Refine your search.</div>
           )}
         </div>
       </div>
@@ -833,7 +837,7 @@ function FiltersContent({
           onChange={e => setVaQuery(e.target.value)}
         />
         <div className="search-filter-list">
-          {vaOptions.slice(0, 100).map(v => (
+          {vaOptions.slice(0, FILTER_OPTIONS_LIMIT).map(v => (
             // biome-ignore lint/a11y/noLabelWithoutControl: Checkbox renders the labelable button control.
             <label key={v.name} className="search-filter-option">
               <Checkbox
@@ -847,8 +851,8 @@ function FiltersContent({
           {vaOptions.length === 0 && (
             <div className="search-filter-empty">{t('No voice actors found')}</div>
           )}
-          {vaOptions.length > 100 && (
-            <div className="search-filter-info">Showing 100 of {vaOptions.length} VAs. Refine your search.</div>
+          {vaOptions.length > FILTER_OPTIONS_LIMIT && (
+            <div className="search-filter-info">Showing {FILTER_OPTIONS_LIMIT} of {vaOptions.length} VAs. Refine your search.</div>
           )}
         </div>
       </div>

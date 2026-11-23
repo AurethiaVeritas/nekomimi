@@ -3,6 +3,9 @@ import { withBasePath } from '../lib/basePath'
 import placeholder from '../assets/cover-placeholder.svg'
 
 const BLANK_IMAGE = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=='
+const DEFAULT_MAX_RETRIES = 2
+const RETRY_DELAY_STEP_MS = 500
+const COVER_PREFETCH_MARGIN_PX = 1200
 const STALLED_IMAGE_TIMEOUT_MS = 12_000
 
 type CoverImageProps = {
@@ -35,7 +38,7 @@ export default function CoverImage({
   workId,
   alt = 'cover',
   className = '',
-  maxRetries = 2,
+  maxRetries = DEFAULT_MAX_RETRIES,
   loading = 'lazy',
   fetchPriority = 'auto',
   deferUntilVisible = false,
@@ -102,7 +105,7 @@ export default function CoverImage({
         setSrc(imageSrc)
         observer.disconnect()
       },
-      { rootMargin: '1200px 0px' }
+      { rootMargin: `${COVER_PREFETCH_MARGIN_PX}px 0px` }
     )
 
     observer.observe(el)
@@ -127,7 +130,7 @@ export default function CoverImage({
         setIsLoaded(false)
         setSrc(retryUrl)
         retryTimerRef.current = null
-      }, 500 * retryCount.current) // Exponential backoff: 500ms, 1000ms, etc.
+      }, RETRY_DELAY_STEP_MS * retryCount.current) // Linear backoff: 500ms, 1000ms, etc.
     } else {
       // Max retries exceeded, fallback to placeholder
       setIsLoaded(true)

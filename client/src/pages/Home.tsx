@@ -1,3 +1,4 @@
+import { WORKS_PAGE_SIZE } from '../lib/gridPagination'
 import { startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useNavigationType } from 'react-router-dom'
 import { useScrollRestoration } from '../lib/scroll'
@@ -167,7 +168,7 @@ export default function Home() {
   const requestTokenRef = useRef(0)
   const persistedRef = useRef<{ key: string | null; value: PersistedState | null }>({ key: null, value: null })
   const listRef = useRef<HTMLDivElement | null>(null)
-  const { gridRef, pageSize, remainingHeight } = useGridPageSize(24)
+  const { gridRef, pageSize, remainingHeight } = useGridPageSize(WORKS_PAGE_SIZE)
   const setListGridRef = useCallback((grid: HTMLDivElement | null) => {
     listRef.current = grid
     gridRef(grid)
@@ -363,7 +364,7 @@ export default function Home() {
         {works.length > 0 && (
           <GridLoadingSpace
             sentinelRef={bottomSentinelRef}
-            height={remainingHeight(pageInfo.total - (pageInfo.maxPage || 0) * (pageInfo.pageSize || pageSize || 24), !initialLoading && pageInfo.hasNext)}
+            height={remainingHeight(pageInfo.total - (pageInfo.maxPage || 0) * (pageInfo.pageSize || pageSize || WORKS_PAGE_SIZE), !initialLoading && pageInfo.hasNext)}
             loading={loadingNext && !initialLoading}
           />
         )}

@@ -1,3 +1,5 @@
+import { loadAudioMetadata } from '../lib/audioMetadata'
+import { LatestRequest } from '../lib/latestRequest'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { listFiles, getSettings } from '../lib/api'
@@ -30,21 +32,25 @@ export default function WorkFileBrowser({ workId, openViewer }: FileBrowserProps
     } catch { }
     return 'list'
   })
+  const listingRequestRef = useRef(new LatestRequest())
+  const textRequestRef = useRef(new LatestRequest())
   const durationsRef = useRef<Record<string, number | null>>({})
-  const pendingRef = useRef<Map<string, { cleanup: () => void }>>(new Map())
   const [durations, setDurations] = useState<Record<string, number | null>>({})
 
   const load = useCallback(async (p: string) => {
+    const signal = listingRequestRef.current.start()
+    textRequestRef.current.cancel()
     setErr('')
     setFilesLoading(true)
     try {
-      const data = await listFiles(workId, p || '')
+      const data = await listFiles(workId, p || '', signal)
+      if (!listingRequestRef.current.isCurrent(signal)) return
       setListing(data)
       setRel(data.path || '')
     } catch (e) {
-      setErr(getErrorMessage(e))
+      if (listingRequestRef.current.isCurrent(signal)) setErr(getErrorMessage(e))
     } finally {
-      setFilesLoading(false)
+      if (listingRequestRef.current.isCurrent(signal)) setFilesLoading(false)
     }
   }, [workId])
 
@@ -55,61 +61,34 @@ export default function WorkFileBrowser({ workId, openViewer }: FileBrowserProps
   useEffect(() => {
     setListing(null)
     setRel('')
+    durationsRef.current = {}
+    setDurations({})
     void load('')
+    return () => {
+      listingRequestRef.current.cancel()
+      textRequestRef.current.cancel()
+    }
   }, [load])
   useEffect(() => {
+    let active = true
     getSettings().then(s => {
-      if (typeof s.autoplayFolder === 'boolean') setAutoplayFolder(s.autoplayFolder)
+      if (active && typeof s.autoplayFolder === 'boolean') setAutoplayFolder(s.autoplayFolder)
     }).catch(()=>{})
+    return () => { active = false }
   }, [workId])
   useEffect(() => {
     try { localStorage.setItem('work.view', view) } catch { }
   }, [view])
   useEffect(() => {
     if (!listing) return
-    listing.items.forEach(it => {
-      if (!it.isAudio) return
-      if (durationsRef.current[it.relPath] !== undefined) return
-      if (pendingRef.current.has(it.relPath)) return
-      const audio = document.createElement('audio')
-      audio.preload = 'metadata'
-      audio.crossOrigin = 'use-credentials'
-      audio.src = toUrl(it)
-      function cleanup() {
-        audio.removeEventListener('loadedmetadata', onLoaded)
-        audio.removeEventListener('error', onError)
-        audio.src = ''
-        pendingRef.current.delete(it.relPath)
-      }
-      function finalize(value: number | null) {
-        durationsRef.current[it.relPath] = value
-        setDurations(prev => {
-          if (prev[it.relPath] === value) return prev
-          return { ...prev, [it.relPath]: value }
-        })
-        cleanup()
-      }
-      function onLoaded() {
-        const value = Number.isFinite(audio.duration) ? audio.duration : null
-        finalize(value)
-      }
-      function onError() {
-        finalize(null)
-      }
-      pendingRef.current.set(it.relPath, { cleanup })
-      audio.addEventListener('loadedmetadata', onLoaded)
-      audio.addEventListener('error', onError)
-      try { audio.load?.() } catch {}
+    const files = listing.items
+      .filter(item => item.isAudio && durationsRef.current[item.relPath] === undefined)
+      .map(item => ({ key: item.relPath, url: toUrl(item) }))
+    return loadAudioMetadata(files, (key, duration) => {
+      durationsRef.current[key] = duration
+      setDurations(previous => ({ ...previous, [key]: duration }))
     })
   }, [listing, toUrl])
-  useEffect(() => {
-    return () => {
-      pendingRef.current.forEach(({ cleanup }) => {
-        cleanup?.()
-      })
-      pendingRef.current.clear()
-    }
-  }, [])
 
   const currentTrackPath = useMemo(() => normalizeTrackPath(currentTrack?.url), [currentTrack?.url])
   const isCurrentPlayingTrack = (item: FileItem) => {
@@ -154,19 +133,23 @@ export default function WorkFileBrowser({ workId, openViewer }: FileBrowserProps
   }
 
   const openMedia = (item: FileItem, type: 'image' | 'video' | 'pdf') => {
+    textRequestRef.current.cancel()
     openViewer?.({ open: true, type, title: item.name, src: toUrl(item) })
   }
   const openText = async (item: FileItem) => {
+    const signal = textRequestRef.current.start()
     try {
-      const r = await fetch(toUrl(item), { credentials: 'include' })
+      const r = await fetch(toUrl(item), { credentials: 'include', signal })
       if (!r.ok) throw new Error(`Unable to open file (${r.status})`)
       const content = await r.text()
+      if (!textRequestRef.current.isCurrent(signal)) return
       openViewer?.({ open: true, type: 'text', title: item.name, content })
     } catch (e) {
-      setErr(getErrorMessage(e))
+      if (textRequestRef.current.isCurrent(signal)) setErr(getErrorMessage(e))
     }
   }
   const openItem = (item: FileItem) => {
+    textRequestRef.current.cancel()
     if (item.isDir) load(item.relPath)
     else if (item.isAudio) {
       if (autoplayFolder) playItem(item)

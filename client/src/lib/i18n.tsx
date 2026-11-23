@@ -8,6 +8,7 @@ const STORAGE_KEY = 'nekomimi.uiLanguage'
 // English is the source language. Keeping the keys human-readable makes it
 // straightforward to add a new translation without hiding UI copy in IDs.
 const ja: Record<string, string> = {
+  'Connection lost; no scan is running': '接続が切断されました。実行中のスキャンはありません',
   'Choose a track to start listening': 'トラックを選んで再生を開始',
   'Expand player': 'プレーヤーを展開',
   'Collapse player': 'プレーヤーを折りたたむ',

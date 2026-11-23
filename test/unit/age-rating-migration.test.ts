@@ -4,7 +4,10 @@ import initSqlJs from 'sql.js';
 
 describe('age rating migration', () => {
   it('maps old NSFW works to R-18 and preserves collection memberships', async () => {
-    const SQL = await initSqlJs({ locateFile: file => require.resolve(`sql.js/dist/${file}`) });
+    const SQL = await initSqlJs({
+      locateFile: file => require.resolve(`sql.js/dist/${file}`),
+      useOldExtensionFunctions: true,
+    });
     const oldDb = new SQL.Database();
     oldDb.exec(`
       CREATE TABLE works (

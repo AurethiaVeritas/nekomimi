@@ -27,6 +27,43 @@ describe('Client HTTP retries', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
+  it.each([
+    ['2', 2000],
+    ['120', 30_000],
+    ['invalid', 300],
+    ['-1', 300],
+    ['0', 0],
+  ])('honors bounded Retry-After %s (delay %i ms)', async (retryAfter, delay) => {
+    vi.useFakeTimers();
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response('', { status: 429, headers: { 'Retry-After': retryAfter } }))
+      .mockResolvedValue(new Response('{}'));
+    vi.stubGlobal('fetch', fetchMock);
+    const promise = fetchWithRetry('/api/works', {}, { jitterMs: 0 });
+    await vi.advanceTimersByTimeAsync(0);
+    if (delay > 0) {
+      await vi.advanceTimersByTimeAsync(delay - 1);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(1);
+    }
+    expect((await promise).ok).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('honors an HTTP-date Retry-After', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-01-01T00:00:00Z'));
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response('', { status: 503, headers: { 'Retry-After': 'Thu, 01 Jan 2026 00:00:05 GMT' } }))
+      .mockResolvedValue(new Response('{}'));
+    vi.stubGlobal('fetch', fetchMock);
+    const promise = fetchWithRetry('/api/works');
+    await vi.advanceTimersByTimeAsync(4999);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect((await promise).ok).toBe(true);
+  });
+
   it('stops immediately when aborted during backoff', async () => {
     vi.useFakeTimers();
     const controller = new AbortController();

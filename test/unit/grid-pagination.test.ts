@@ -7,6 +7,13 @@ beforeAll(async () => {
 })
 
 describe('getGridPageSize', () => {
+  it.each([NaN, Infinity, -Infinity, 0, -1])('uses finite defaults for invalid pagination inputs (%s)', value => {
+    const pageSize = getGridPageSize(value, value, value)
+    expect(pageSize).toBe(1)
+    expect(getGridPageSize(5, 24, value)).toBe(25)
+    expect(getGridPageSize(5, value)).toBe(5)
+  })
+
   it('keeps an already row-aligned page size', () => {
     expect(getGridPageSize(6, 24)).toBe(24)
   })

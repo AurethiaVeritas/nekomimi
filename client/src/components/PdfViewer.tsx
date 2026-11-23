@@ -38,7 +38,7 @@ export default function PdfViewer({ src, title }: PdfViewerProps) {
         />
         <p style={{ padding: '1rem', textAlign: 'center' }}>
           Unable to display PDF. 
-          <a href={src} target="_blank" rel="noopener noreferrer" style={{ marginLeft: '0.5rem', color: 'var(--primary)' }}>
+          <a href={src} target="_blank" rel="noopener noreferrer" style={{ marginLeft: '0.5rem', color: 'var(--color-accent)' }}>
             Download instead
           </a>
         </p>

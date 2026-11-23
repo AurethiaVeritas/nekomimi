@@ -1,3 +1,4 @@
+import { QueryCache } from './queryCache'
 import { withBasePath } from './basePath'
 import { requestJson } from './http'
 import { clearSavedWorkGridStates } from './workGridState'
@@ -19,11 +20,10 @@ export type ListWorksOptions = {
 }
 
 // Lightweight in-memory cache keyed by query params
-const _worksCache = new Map<string, WorkListResponse>()
-const _workFacetsCache = new Map<string, Facets>()
-const _circlesCache = new Map<string, CircleSummary[]>()
-const _circlesPending = new Map<string, Promise<CircleSummary[]>>()
-let cacheGeneration = 0
+const MAX_CACHED_QUERIES = 64
+const _worksCache = new QueryCache<WorkListResponse>(MAX_CACHED_QUERIES)
+const _workFacetsCache = new QueryCache<Facets>(MAX_CACHED_QUERIES)
+const _circlesCache = new QueryCache<CircleSummary[]>(MAX_CACHED_QUERIES)
 
 export type ListWorkFacetsOptions = Omit<ListWorksOptions, 'page' | 'pageSize' | 'sort'>
 
@@ -100,11 +100,9 @@ export function getWorkFacetsCache(options: ListWorkFacetsOptions = {}): Facets 
 
 export function invalidateWorksCache(options?: ListWorksOptions) {
   if (!options) {
-    cacheGeneration += 1
     _worksCache.clear()
     _workFacetsCache.clear()
     _circlesCache.clear()
-    _circlesPending.clear()
     try { clearSavedWorkGridStates(sessionStorage) } catch { }
     return
   }
@@ -128,7 +126,6 @@ export async function listWorks(options: ListWorksOptions = {}): Promise<WorkLis
   const cacheKey = toCacheKey({ page, pageSize, q, nsfw, ageRatings, circles, tags, vas, sort })
   const cached = _worksCache.get(cacheKey)
   if (!force && cached) return cached
-  const generation = cacheGeneration
   const url = new URL(withBasePath('/api/works'), window.location.origin)
   url.searchParams.set('page', String(page))
   if (pageSize) url.searchParams.set('pageSize', String(pageSize))
@@ -144,9 +141,7 @@ export async function listWorks(options: ListWorksOptions = {}): Promise<WorkLis
   vas.filter(Boolean).forEach(v => {
     url.searchParams.append('va', v)
   })
-  const data = await requestJson<WorkListResponse>(url, { errorMessage: 'Failed to fetch works', cache: 'no-store' })
-  if (generation === cacheGeneration) _worksCache.set(cacheKey, data)
-  return data
+  return _worksCache.load(cacheKey, () => requestJson<WorkListResponse>(url, { errorMessage: 'Failed to fetch works', cache: 'no-store' }), force)
 }
 
 export async function listWorkFacets(options: ListWorkFacetsOptions = {}): Promise<Facets> {
@@ -162,7 +157,6 @@ export async function listWorkFacets(options: ListWorkFacetsOptions = {}): Promi
   const cacheKey = toFacetCacheKey({ q, nsfw, ageRatings, circles, tags, vas })
   const cached = _workFacetsCache.get(cacheKey)
   if (!force && cached) return cached
-  const generation = cacheGeneration
   const url = new URL(withBasePath('/api/works/facets'), window.location.origin)
   if (q) url.searchParams.set('q', q)
   appendAgeRatingFilter(url, ageRatings, nsfw)
@@ -175,9 +169,7 @@ export async function listWorkFacets(options: ListWorkFacetsOptions = {}): Promi
   vas.filter(Boolean).forEach(v => {
     url.searchParams.append('va', v)
   })
-  const data = await requestJson<Facets>(url, { errorMessage: 'Failed to fetch work facets', cache: 'no-store' })
-  if (generation === cacheGeneration) _workFacetsCache.set(cacheKey, data)
-  return data
+  return _workFacetsCache.load(cacheKey, () => requestJson<Facets>(url, { errorMessage: 'Failed to fetch work facets', cache: 'no-store' }), force)
 }
 
 export type CollectionInput = {
@@ -246,23 +238,10 @@ export async function listCircles(options: { nsfw?: NsfwFilter; ageRatings?: Age
   const cacheKey = toCirclesCacheKey({ nsfw, ageRatings, sort })
   const cached = _circlesCache.get(cacheKey)
   if (cached) return cached
-  const inflight = _circlesPending.get(cacheKey)
-  if (inflight) return inflight
-  const generation = cacheGeneration
   const url = new URL(withBasePath('/api/circles'), window.location.origin)
   appendAgeRatingFilter(url, ageRatings, nsfw)
   if (sort) url.searchParams.set('sort', sort)
-  const pending = (async () => {
-    const data = await requestJson<CircleSummary[]>(url, { errorMessage: 'Failed to fetch circles', cache: 'no-store' })
-    if (generation === cacheGeneration) _circlesCache.set(cacheKey, data)
-    return data
-  })()
-  _circlesPending.set(cacheKey, pending)
-  try {
-    return await pending
-  } finally {
-    if (_circlesPending.get(cacheKey) === pending) _circlesPending.delete(cacheKey)
-  }
+  return _circlesCache.load(cacheKey, () => requestJson<CircleSummary[]>(url, { errorMessage: 'Failed to fetch circles', cache: 'no-store' }))
 }
 
 export async function getWork(id: number | string): Promise<Work> {
@@ -309,10 +288,10 @@ export async function deleteWork(id: number | string): Promise<{ ok?: boolean; d
   return requestJson<{ ok?: boolean; deleted?: boolean }>(withBasePath(`/api/works/${id}`), { method: 'DELETE' })
 }
 
-export async function listFiles(id: number | string, relPath = ''): Promise<FileListing> {
+export async function listFiles(id: number | string, relPath = '', signal?: AbortSignal): Promise<FileListing> {
   const url = new URL(withBasePath(`/api/works/${id}/files`), window.location.origin)
   if (relPath) url.searchParams.set('p', relPath)
-  return requestJson<FileListing>(url)
+  return requestJson<FileListing>(url, { signal })
 }
 
 export async function getSettings(): Promise<Settings> {
@@ -359,8 +338,8 @@ export async function uploadWorkCover(id: number | string, file: File | Blob): P
 }
 
 // Get recent server logs
-export async function getLogs(limit = 100): Promise<{ logs: LogEntry[] }> {
+export async function getLogs(limit = 100, signal?: AbortSignal): Promise<{ logs: LogEntry[] }> {
   const url = new URL(withBasePath('/api/logs'), window.location.origin)
   url.searchParams.set('limit', String(limit))
-  return requestJson<{ logs: LogEntry[] }>(url)
+  return requestJson<{ logs: LogEntry[] }>(url, { signal })
 }
