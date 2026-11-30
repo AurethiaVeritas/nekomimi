@@ -4,6 +4,9 @@ import useMediaQuery from '../../lib/useMediaQuery'
 import { constrainWindow, initialWindow, moveWindow, resizeWindow } from './windowGeometry'
 import type { ResizeCorner, WindowRect } from './windowGeometry'
 
+const KEYBOARD_RESIZE_STEP_PX = 10
+const KEYBOARD_RESIZE_LARGE_STEP_PX = 40
+
 type Gesture = { pointerId: number; x: number; y: number; rect: WindowRect; corner: ResizeCorner | null }
 const viewport = () => ({ w: window.innerWidth, h: window.innerHeight })
 
@@ -70,7 +73,7 @@ export default function useModalWindow(open: boolean, maxWidth: number, fitConte
 
   const resizeWithKeyboard = (event: ReactKeyboardEvent<HTMLButtonElement>, corner: ResizeCorner) => {
     if (!open || isMobile || fitContent) return
-    const step = event.shiftKey ? 40 : 10
+    const step = event.shiftKey ? KEYBOARD_RESIZE_LARGE_STEP_PX : KEYBOARD_RESIZE_STEP_PX
     const delta: Record<string, [number, number]> = {
       ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step],
     }

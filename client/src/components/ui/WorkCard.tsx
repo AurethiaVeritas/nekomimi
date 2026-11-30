@@ -5,6 +5,8 @@ import { ageRatingLabel, getAgeRating } from '../../lib/ageRating'
 import { normalizeNamedItems } from '../../lib/namedItems'
 import './WorkCard.css'
 
+const MAX_VISIBLE_TAGS = 8
+
 type WorkCardWork = Omit<Work, 'tags' | 'vas'> & {
   tags?: Array<Tag | string>
   vas?: Array<VA | string>
@@ -26,7 +28,7 @@ export default function WorkCard({
   deferImageUntilVisible = false,
 }: WorkCardProps) {
   const title = work.title || work.rjcode || `Work ${work.id}`
-  const tags = normalizeNamedItems<Tag>(work.tags).slice(0, 8)
+  const tags = normalizeNamedItems<Tag>(work.tags).slice(0, MAX_VISIBLE_TAGS)
   const vas = normalizeNamedItems<VA>(work.vas)
   const rating = getAgeRating(work)
   const contentRating = ageRatingLabel(rating)

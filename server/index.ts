@@ -96,7 +96,23 @@ const PORT = process.env.PORT || 3000;
 // Server logging system with memory limits
 const serverLogs: LogEntry[] = [];
 const MAX_LOGS = 500;
+const DEFAULT_LOG_LIMIT = 100;
 const MAX_LOG_SIZE_BYTES = 5 * 1024 * 1024; // 5MB total log limit
+const LOG_EVICTION_RATIO = 0.2;
+const MAX_FALLBACK_IP_LENGTH = 64;
+const MAX_SCAN_HISTORY_EVENTS = 1000;
+const SSE_KEEPALIVE_INTERVAL_MS = 25_000;
+const SCAN_TIMEOUT_MS = 24 * 60 * 60 * 1000; // 24 hours
+const SCAN_LOG_SAMPLE_LIMIT = 5;
+const INVALID_COVER_EVENT_LIMIT = 10;
+const SCAN_RETRY_ATTEMPTS = 3;
+const SCAN_RETRY_DELAY_MS = 10_000;
+const MIN_AUTO_SCAN_DELAY_MS = 60 * 1000;
+const DAILY_FALLBACK_DELAY_MS = 24 * 60 * 60 * 1000;
+const MAX_DEFAULT_SCAN_PATHS = 50;
+const MAX_PROXY_PORT = 65_535;
+const PROXY_CHECK_TIMEOUT_MS = 8_000;
+const TEST_ALIGNMENT_STREAM_CLOSE_MS = 200;
 let serverLogsApproxSize = 0; // Track approximate size incrementally to avoid O(n²) serialization
 const logEmitter = new EventEmitter();
 
@@ -127,7 +143,7 @@ function addLog(level: LogLevel, ...args: unknown[]): LogEntry {
 
   // Check using incrementally tracked size (avoids O(n) serialization per log)
   if (serverLogsApproxSize > MAX_LOG_SIZE_BYTES) {
-    const removeCount = Math.floor(serverLogs.length * 0.2); // Remove 20%
+    const removeCount = Math.floor(serverLogs.length * LOG_EVICTION_RATIO);
     for (let i = 0; i < removeCount; i++) {
       const removed = serverLogs.shift();
       if (removed) {
@@ -171,9 +187,23 @@ const extractIpAddress = (input: unknown) => {
   const text = String(input ?? '').trim();
   const match = text.match(/\b(?:\d{1,3}\.){3}\d{1,3}\b|(?:[a-f0-9]{1,4}:){2,}[a-f0-9]{1,4}\b/i);
   if (match) return match[0];
-  if (text.length <= 64 && !/\s|<[^>]+>/.test(text)) return text;
+  if (text.length <= MAX_FALLBACK_IP_LENGTH && !/\s|<[^>]+>/.test(text)) return text;
   return '';
 };
+
+const isExistingDirectory = (dirPath: string | null | undefined): boolean => {
+  if (!dirPath) return false;
+  try {
+    return fs.existsSync(dirPath) && fs.statSync(dirPath).isDirectory();
+  } catch {
+    return false;
+  }
+};
+
+const buildGuardRoots = (roots: string[]): string[] => Array.from(new Set([
+  ...roots.map(p => path.resolve(p)),
+  ...staticRoots.map(p => path.resolve(p)),
+]));
 
 const ifNoneMatchMatches = (header: string | string[] | undefined, etag: string) => {
   if (!header) return false;
@@ -460,7 +490,7 @@ function createScanJob(params: ScanJobParams): {
 
   const send = (event: string, data: unknown) => {
     const payload: ScanHistoryEntry = { event, data, ts: Date.now() };
-    if (job.history.length >= 1000) job.history.shift();
+    if (job.history.length >= MAX_SCAN_HISTORY_EVENTS) job.history.shift();
     job.history.push(payload);
     job.emitter.emit('event', payload);
   };
@@ -499,7 +529,7 @@ function streamScanJob(
   res.writeHead(200, SSE_HEADERS);
   const keepAlive = setInterval(() => {
     try { res.write(`: keep - alive\n\n`); } catch { }
-  }, 25000);
+  }, SSE_KEEPALIVE_INTERVAL_MS);
   let closed = false;
 
   const onEvent = (entry: ScanHistoryEntry) => {
@@ -686,10 +716,7 @@ function startScanJob({ startPaths, language = 'ja-jp', dryRun = false, newOnly 
   const baseRoots = (Array.isArray(allowedRoots) && allowedRoots.length)
     ? allowedRoots
     : startPaths;
-  const guardRoots = Array.from(new Set([
-    ...baseRoots.map(p => path.resolve(p)),
-    ...staticRoots.map(p => path.resolve(p)),
-  ]));
+  const guardRoots = buildGuardRoots(baseRoots);
   const importOptions: ScanCandidateImportOptions = {
     language,
     metadataOnly,
@@ -698,7 +725,6 @@ function startScanJob({ startPaths, language = 'ja-jp', dryRun = false, newOnly 
   };
 
   // Set 24-hour timeout for scan job
-  const SCAN_TIMEOUT_MS = 24 * 60 * 60 * 1000; // 24 hours
   const timeoutId = setTimeout(() => {
     if (job.status === 'running') {
       job.status = 'timeout';
@@ -729,7 +755,7 @@ function startScanJob({ startPaths, language = 'ja-jp', dryRun = false, newOnly 
           mode: 'dry-run',
           startPaths,
           candidateCount: list.length,
-          sampleIds: list.slice(0, 5).map(it => it.id),
+          sampleIds: list.slice(0, SCAN_LOG_SAMPLE_LIMIT).map(it => it.id),
           invalidPaths,
           durationMs,
         });
@@ -745,7 +771,7 @@ function startScanJob({ startPaths, language = 'ja-jp', dryRun = false, newOnly 
           const saved = await importScanCandidate(c, importOptions);
           imported += 1;
           send('progress', { index: i + 1, total: list.length, id: saved.id, rjcode: saved.rjcode, title: saved.title, mediaPath: c.mediaPath, imported, errors, mode: scanMode });
-          if (importedSamples.length < 5) {
+          if (importedSamples.length < SCAN_LOG_SAMPLE_LIMIT) {
             const sampleId = String(saved?.rjcode || saved?.id || c.id);
             importedSamples.push({ id: sampleId, title: saved?.title || null, mediaPath: c.mediaPath });
           }
@@ -757,10 +783,10 @@ function startScanJob({ startPaths, language = 'ja-jp', dryRun = false, newOnly 
         }
       }
 
-      for (let attempt = 1; attempt <= 3 && failedItems.length > 0; attempt++) {
+      for (let attempt = 1; attempt <= SCAN_RETRY_ATTEMPTS && failedItems.length > 0; attempt++) {
         const retryTotal = failedItems.length;
         send('retry', { attempt, pending: retryTotal, mode: scanMode });
-        await sleep(10000);
+        await sleep(SCAN_RETRY_DELAY_MS);
         const remaining: Array<ScanCandidate & { error: string }> = [];
         for (let i = 0; i < failedItems.length; i++) {
           const f = failedItems[i];
@@ -768,7 +794,7 @@ function startScanJob({ startPaths, language = 'ja-jp', dryRun = false, newOnly 
             const saved = await importScanCandidate(f, importOptions);
             imported += 1;
             send('progress', { index: list.length + i + 1, total: list.length, retryIndex: i + 1, retryTotal, id: saved.id, rjcode: saved.rjcode, title: saved.title, mediaPath: f.mediaPath, imported, errors, retried: attempt, mode: scanMode });
-            if (importedSamples.length < 5) {
+            if (importedSamples.length < SCAN_LOG_SAMPLE_LIMIT) {
               const sampleId = String(saved?.rjcode || saved?.id || f.id);
               importedSamples.push({ id: sampleId, title: saved?.title || null, mediaPath: f.mediaPath });
             }
@@ -785,13 +811,13 @@ function startScanJob({ startPaths, language = 'ja-jp', dryRun = false, newOnly 
 
       const invalidUpdated = metadataOnly ? [] : await markInvalidCoversUnderPaths(startPaths, candidates);
       if (!metadataOnly) {
-        send('invalid_cover', { count: invalidUpdated.length, items: invalidUpdated.slice(0, 10), mode: scanMode });
+        send('invalid_cover', { count: invalidUpdated.length, items: invalidUpdated.slice(0, INVALID_COVER_EVENT_LIMIT), mode: scanMode });
       }
       send('done', { imported, errors, mode: scanMode });
       job.status = 'done';
       job.summary = { imported, errors, invalidPaths };
       const durationMs = Date.now() - job.startedAt;
-      const failureSamples = failedItems.slice(0, 5).map(({ id, mediaPath, error }) => ({ id, mediaPath, error }));
+      const failureSamples = failedItems.slice(0, SCAN_LOG_SAMPLE_LIMIT).map(({ id, mediaPath, error }) => ({ id, mediaPath, error }));
       const logFn = (errors === 0) ? console.log : ((imported === 0 && errors > 0) ? console.error : console.warn);
       logFn('[scan] Completed import scan', {
         mode: scanMode,
@@ -802,7 +828,7 @@ function startScanJob({ startPaths, language = 'ja-jp', dryRun = false, newOnly 
         importedSamples,
         failureSamples,
         invalidCoverUpdates: invalidUpdated.length,
-        invalidCoverSamples: invalidUpdated.slice(0, 5),
+        invalidCoverSamples: invalidUpdated.slice(0, SCAN_LOG_SAMPLE_LIMIT),
         durationMs,
       });
     } catch (e) {
@@ -829,10 +855,7 @@ function startScanJob({ startPaths, language = 'ja-jp', dryRun = false, newOnly 
 // Alignment scan: updates file paths without dropping metadata
 function startAlignmentScan({ startPaths, language = 'ja-jp' }: { startPaths: string[]; language?: string }): ScanJob {
   const { job, send } = createScanJob({ startPaths, language, alignmentScan: true });
-  const guardRoots = Array.from(new Set([
-    ...startPaths.map(p => path.resolve(p)),
-    ...staticRoots.map(p => path.resolve(p)),
-  ]));
+  const guardRoots = buildGuardRoots(startPaths);
 
   (async () => {
     try {
@@ -864,20 +887,8 @@ function startAlignmentScan({ startPaths, language = 'ja-jp' }: { startPaths: st
           const found = foundMap.get(rjId);
           const newPath = found ? found.path : null;
 
-          // Check if current base_dir exists
-          let currentPathExists = false;
-          if (work.base_dir) {
-            try {
-              currentPathExists = fs.existsSync(work.base_dir) && fs.statSync(work.base_dir).isDirectory();
-            } catch { }
-          }
-
-          let newPathExists = false;
-          if (newPath) {
-            try {
-              newPathExists = fs.existsSync(newPath) && fs.statSync(newPath).isDirectory();
-            } catch { }
-          }
+          const currentPathExists = isExistingDirectory(work.base_dir);
+          const newPathExists = isExistingDirectory(newPath);
 
           if (newPath && newPathExists && newPath !== work.base_dir) {
             await ensurePathAllowed(newPath, { allowedRoots: guardRoots });
@@ -905,7 +916,7 @@ function startAlignmentScan({ startPaths, language = 'ja-jp' }: { startPaths: st
               markedMissing,
               errors
             });
-            if (updatedSamples.length < 5) {
+            if (updatedSamples.length < SCAN_LOG_SAMPLE_LIMIT) {
               updatedSamples.push({ id: work.id, rjcode: work.rjcode, title: work.title });
             }
           } else if (!currentPathExists) {
@@ -946,7 +957,7 @@ function startAlignmentScan({ startPaths, language = 'ja-jp' }: { startPaths: st
                 markedMissing,
                 errors
               });
-              if (missingSamples.length < 5) {
+              if (missingSamples.length < SCAN_LOG_SAMPLE_LIMIT) {
                 missingSamples.push({ id: work.id, rjcode: work.rjcode, title: work.title });
               }
             }
@@ -979,7 +990,7 @@ function startAlignmentScan({ startPaths, language = 'ja-jp' }: { startPaths: st
             markedMissing,
             errors
           });
-          if (errorSamples.length < 5) {
+          if (errorSamples.length < SCAN_LOG_SAMPLE_LIMIT) {
             errorSamples.push({ id: work.id, rjcode: work.rjcode, title: work.title, error: errorMsg });
           }
         }
@@ -1054,7 +1065,7 @@ async function scheduleAutoScanFromSettings(settings?: Settings) {
   const mode = (s.autoScanMode === 'daily' || s.autoScanMode === 'interval') ? s.autoScanMode : 'interval';
   if (mode === 'interval') {
     const minutes = s.autoScanIntervalMinutes ?? 0;
-    const ms = Math.max(1, minutes) * 60 * 1000; // minimum 1 minute
+    const ms = Math.max(1, minutes) * MIN_AUTO_SCAN_DELAY_MS; // minimum 1 minute
     autoScanIntervalHandle = setInterval(() => { runAutoScanIfIdle(); }, ms);
   } else {
     const timeZone = s.timeZone && isValidTimeZone(s.timeZone) ? s.timeZone : resolveTimeZone();
@@ -1066,14 +1077,14 @@ async function scheduleAutoScanFromSettings(settings?: Settings) {
           if (ns.autoScanEnabled && ns.autoScanMode === 'daily') {
             const nextTimeZone = ns.timeZone && isValidTimeZone(ns.timeZone) ? ns.timeZone : resolveTimeZone();
             const d = msUntilNextDaily(ns.autoScanDailyTime || '02:00', nextTimeZone);
-            autoScanDailyHandle = setTimeout(scheduleNext, Math.max(60 * 1000, d));
+            autoScanDailyHandle = setTimeout(scheduleNext, Math.max(MIN_AUTO_SCAN_DELAY_MS, d));
           }
         } catch {
-          autoScanDailyHandle = setTimeout(scheduleNext, 24 * 60 * 60 * 1000);
+          autoScanDailyHandle = setTimeout(scheduleNext, DAILY_FALLBACK_DELAY_MS);
         }
       }
     };
-    autoScanDailyHandle = setTimeout(scheduleNext, Math.max(60 * 1000, delay));
+    autoScanDailyHandle = setTimeout(scheduleNext, Math.max(MIN_AUTO_SCAN_DELAY_MS, delay));
   }
 }
 
@@ -1141,8 +1152,8 @@ app.put('/api/settings', async (req, res) => {
     }
     if (Array.isArray(body.defaultScanPaths)) {
       // Limit number of scan paths to prevent DoS
-      if (body.defaultScanPaths.length > 50) {
-        return res.status(400).json({ error: 'Too many scan paths (maximum 50)' });
+      if (body.defaultScanPaths.length > MAX_DEFAULT_SCAN_PATHS) {
+        return res.status(400).json({ error: `Too many scan paths (maximum ${MAX_DEFAULT_SCAN_PATHS})` });
       }
       const normalized = body.defaultScanPaths
         .map((p) => sanitizePathInput(p))
@@ -1155,7 +1166,7 @@ app.put('/api/settings', async (req, res) => {
       out.httpProxyHost = body.httpProxyHost.trim();
     }
     if (body.httpProxyPort !== undefined) {
-      if (typeof body.httpProxyPort !== 'number' || !Number.isInteger(body.httpProxyPort) || body.httpProxyPort < 0 || body.httpProxyPort > 65535) {
+      if (typeof body.httpProxyPort !== 'number' || !Number.isInteger(body.httpProxyPort) || body.httpProxyPort < 0 || body.httpProxyPort > MAX_PROXY_PORT) {
         return res.status(400).json({ error: 'Invalid proxy port' });
       }
       out.httpProxyPort = body.httpProxyPort;
@@ -1217,7 +1228,7 @@ app.post('/api/settings/proxy-check', async (_req, res) => {
 
   try {
     const response = await axios.get<string>('https://ipconfig.org', {
-      timeout: 8000,
+      timeout: PROXY_CHECK_TIMEOUT_MS,
       responseType: 'text',
       transformResponse: [(data) => data],
       validateStatus: (status) => status >= 200 && status < 500,
@@ -1232,7 +1243,7 @@ app.post('/api/settings/proxy-check', async (_req, res) => {
 
   try {
     const response = await axios.get<string>('https://www.dlsite.com/', {
-      timeout: 8000,
+      timeout: PROXY_CHECK_TIMEOUT_MS,
       responseType: 'text',
       validateStatus: () => true,
     });
@@ -1296,7 +1307,7 @@ app.get('/api/logs/stream', (req, res) => {
 // Get recent logs (REST endpoint)
 app.get('/api/logs', (req, res) => {
   const limitParam = toStringParam(req.query.limit);
-  const limit = parseInt(limitParam || '100', 10) || 100;
+  const limit = parseInt(limitParam || String(DEFAULT_LOG_LIMIT), 10) || DEFAULT_LOG_LIMIT;
   const logs = serverLogs.slice(-Math.min(limit, MAX_LOGS));
   res.json({ logs });
 });
@@ -1445,19 +1456,8 @@ app.post('/api/works/:id/align', async (req, res) => {
 
     const newPath = folderMatch || fileMatch;
 
-    let currentPathExists = false;
-    if (w.base_dir) {
-      try {
-        currentPathExists = fs.existsSync(w.base_dir) && fs.statSync(w.base_dir).isDirectory();
-      } catch { }
-    }
-
-    let newPathExists = false;
-    if (newPath) {
-      try {
-        newPathExists = fs.existsSync(newPath) && fs.statSync(newPath).isDirectory();
-      } catch { }
-    }
+    const currentPathExists = isExistingDirectory(w.base_dir);
+    const newPathExists = isExistingDirectory(newPath);
 
     const smbIssue = (!currentPathExists && w.base_dir && inspectListedButInaccessiblePath(w.base_dir))
       || (!newPathExists && newPath && inspectListedButInaccessiblePath(newPath));
@@ -1634,8 +1634,8 @@ app.post('/api/scan', async (req, res) => {
     }
 
     // Retry failed tasks up to 3 times with 10s delay between attempts
-    for (let attempt = 1; attempt <= 3 && failures.length > 0; attempt++) {
-      await sleep(10000);
+    for (let attempt = 1; attempt <= SCAN_RETRY_ATTEMPTS && failures.length > 0; attempt++) {
+      await sleep(SCAN_RETRY_DELAY_MS);
       const nextFailures: { id: string; mediaPath: string; error: string; attempt?: number }[] = [];
       for (const f of failures) {
         try {
@@ -1654,8 +1654,7 @@ app.post('/api/scan', async (req, res) => {
     res.json({ paths: startPaths, invalidPaths, imported, errors: failures, invalidUpdated, mode });
   } catch (e) {
     console.error(e);
-    const err = e as { statusCode?: number; code?: string };
-    const status = err.statusCode || (err.code === 'PATH_NOT_ALLOWED' ? 400 : 500);
+    const status = getPathErrorStatus(e);
     res.status(status).json({ error: getErrorMessage(e) || 'Scan failed' });
   }
 });
@@ -1720,7 +1719,7 @@ app.get('/api/scan/alignment', async (req, res) => {
     const job = existing || startAlignmentScan({ startPaths, language });
 
     streamScanJob(req, res, job, {
-      closeAfterMs: process.env.NODE_ENV === 'test' ? 200 : undefined,
+      closeAfterMs: process.env.NODE_ENV === 'test' ? TEST_ALIGNMENT_STREAM_CLOSE_MS : undefined,
     });
   } catch (e) {
     sendSseError(res, getErrorMessage(e) || 'Alignment scan failed');

@@ -442,7 +442,7 @@ export default function Search() {
   const clearAll = (): void => setParams(new URLSearchParams())
 
   // Count and chips for active filters (mobile)
-  const activeCount = (qText ? 1 : 0) + (ageRatings.length !== 3 ? 1 : 0) + selCircles.length + selTags.length + selVas.length
+  const activeCount = (qText ? 1 : 0) + (ageRatings.length !== ALL_AGE_RATINGS.length ? 1 : 0) + selCircles.length + selTags.length + selVas.length
 
   const removeFilter = (type: string, value?: string): void => {
     if (type === 'q') setOne('q', '')
@@ -509,7 +509,7 @@ export default function Search() {
                 {qText ? (
                   <button type="button" className="tag" onClick={() => removeFilter('q')} title={t('Remove text filter')}>“{qText}” ×</button>
                 ) : null}
-                {ageRatings.length !== 3 ? (
+                {ageRatings.length !== ALL_AGE_RATINGS.length ? (
                   <button type="button" className="tag" onClick={() => removeFilter('ageRating')} title={t('Clear content filter')}>{t(ageRatingsLabel(ageRatings))} ×</button>
                 ) : null}
                 {selCircles.map(name => (
@@ -625,7 +625,7 @@ function FiltersContent({
   clearAll,
 }: FiltersContentProps) {
   const { t } = useI18n()
-  const hasActiveFilters = qText || ageRatings.length !== 3 || selCircles.length > 0 || selTags.length > 0 || selVas.length > 0
+  const hasActiveFilters = qText || ageRatings.length !== ALL_AGE_RATINGS.length || selCircles.length > 0 || selTags.length > 0 || selVas.length > 0
 
   return (
     <div className="search-filters">

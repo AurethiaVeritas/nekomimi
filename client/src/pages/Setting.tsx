@@ -28,6 +28,7 @@ type ThemePref = 'system' | 'light' | 'dark';
 type ScanStatusMode = 'new-only' | 'full' | 'metadata-only' | 'alignment';
 
 const LOG_SCOPE_PREFIX = /^\[([^\]]+)]\s*(.*)$/
+const MIN_NEW_PASSWORD_LENGTH = 12
 
 const splitLogMessage = (message: string) => {
   const match = LOG_SCOPE_PREFIX.exec(message)
@@ -708,7 +709,7 @@ export default function Settings() {
                 setPwErr(''); setPwOk('')
                 if (!pwCurrent || !pwNew) { setPwErr('Fill all fields'); return }
                 if (pwNew !== pwNew2) { setPwErr('New passwords do not match'); return }
-                if (pwNew.length < 6) { setPwErr('New password too short'); return }
+                if (pwNew.length < MIN_NEW_PASSWORD_LENGTH) { setPwErr(`New password must be at least ${MIN_NEW_PASSWORD_LENGTH} characters`); return }
                 try {
                   await changePassword(pwCurrent, pwNew)
                   setPwOk('Password updated')

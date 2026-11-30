@@ -58,23 +58,6 @@
   text-decoration: none;
 }
 
-.settings-card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-lg);
-}
-
-.settings-header {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-xs);
-}
-
-.settings-title {
-  font-size: 1.5rem;
-  font-weight: 600;
-}
-
 .settings-section {
   display: flex;
   flex-direction: column;
@@ -131,11 +114,6 @@
   font-size: 0.9rem;
   font-weight: 500;
   color: var(--color-text-soft);
-}
-
-.settings-note {
-  font-size: 0.75rem;
-  color: var(--color-text-muted);
 }
 
 .settings-choice-row {
@@ -253,38 +231,12 @@
   user-select: none;
 }
 
-.settings-subheading {
-  font-size: 0.75rem;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--color-text-muted);
-  margin-bottom: var(--space-xs);
-}
-
-.settings-subheading--danger {
-  color: var(--color-danger);
-}
-
 .settings-small-input {
   max-width: 10rem;
 }
 
 .settings-timezone-field {
   max-width: 28rem;
-}
-
-.list-bullet {
-  margin-left: var(--space-lg);
-  padding-left: var(--space-sm);
-  list-style: disc;
-}
-
-.list-bullet--muted {
-  color: var(--color-text-muted);
-}
-
-.list-bullet--danger {
-  color: var(--color-danger);
 }
 
 .settings-note {

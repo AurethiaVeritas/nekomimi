@@ -243,6 +243,7 @@
   display: inline-flex;
   align-items: center;
   padding: 0.25rem 0.625rem;
+  border: 1px solid transparent;
   border-radius: var(--radius-pill);
   font-size: 0.75rem;
   font-weight: 600;
@@ -252,37 +253,21 @@
 }
 
 .work-hero__badge--sfw {
-  background: rgba(34, 197, 94, 0.15);
-  color: #4ade80;
-  border: 1px solid rgba(34, 197, 94, 0.3);
-}
-
-.light .work-hero__badge--sfw {
-  background: rgba(34, 197, 94, 0.1);
-  color: #16a34a;
-  border-color: rgba(34, 197, 94, 0.25);
-}
-
-.work-hero__badge--nsfw {
-  background: rgba(251, 146, 60, 0.15);
-  color: #fb923c;
-  border: 1px solid rgba(251, 146, 60, 0.3);
+  color: var(--badge-sfw-color);
+  background: var(--badge-sfw-bg);
+  border-color: var(--badge-sfw-border);
 }
 
 .work-hero__badge--r15 {
-  background: rgba(250, 204, 21, 0.13);
-  color: #facc15;
-  border: 1px solid rgba(250, 204, 21, 0.3);
+  color: var(--badge-r15-color);
+  background: var(--badge-r15-bg);
+  border-color: var(--badge-r15-border);
 }
 
-.light .work-hero__badge--r15 {
-  color: #a16207;
-}
-
-.light .work-hero__badge--nsfw {
-  background: rgba(251, 146, 60, 0.1);
-  color: #ea580c;
-  border-color: rgba(251, 146, 60, 0.25);
+.work-hero__badge--nsfw {
+  color: var(--badge-nsfw-color);
+  background: var(--badge-nsfw-bg);
+  border-color: var(--badge-nsfw-border);
 }
 
 .work-hero__tags {

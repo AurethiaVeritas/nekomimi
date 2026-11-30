@@ -13,7 +13,7 @@ type LogSubscription = {
   onError: (error: unknown) => void
 }
 
-export function isLogEntry(value: unknown): value is LogEntry {
+function isLogEntry(value: unknown): value is LogEntry {
   if (!value || typeof value !== 'object') return false
   const log = value as Record<string, unknown>
   return (log.level === 'info' || log.level === 'warn' || log.level === 'error')

@@ -5,6 +5,14 @@ import { useI18n } from '../lib/i18n'
 
 type Point = { x: number; y: number };
 
+const MAX_ZOOM_SCALE = 8;
+const MIN_FIT_SCALE_FALLBACK = 0.05;
+const MIN_ZOOM_FIT_RATIO = 0.5;
+const ZOOM_STEP_FACTOR = 1.1;
+const MIN_PINCH_FACTOR = 0.5;
+const MAX_PINCH_FACTOR = 2;
+const ACTUAL_SIZE_EPSILON = 0.01;
+
 type ImageViewerProps = {
   src: string;
   alt?: string;
@@ -100,7 +108,8 @@ export default function ImageViewer({ src, alt }: ImageViewerProps) {
 
   const zoomAt = useCallback((cx: number, cy: number, factor: number) => {
     setScale(prev => {
-      const newScale = Math.min(8, Math.max((fitScale || 0.05) * 0.5, prev * factor));
+      const minScale = (fitScale || MIN_FIT_SCALE_FALLBACK) * MIN_ZOOM_FIT_RATIO;
+      const newScale = Math.min(MAX_ZOOM_SCALE, Math.max(minScale, prev * factor));
       setOffset(prevOff => {
         const pX = (cx - prevOff.x) / prev;
         const pY = (cy - prevOff.y) / prev;
@@ -117,7 +126,7 @@ export default function ImageViewer({ src, alt }: ImageViewerProps) {
     if (!rect) return;
     const cx = e.clientX - rect.left;
     const cy = e.clientY - rect.top;
-    const factor = e.deltaY < 0 ? 1.1 : 1/1.1;
+    const factor = e.deltaY < 0 ? ZOOM_STEP_FACTOR : 1 / ZOOM_STEP_FACTOR;
     zoomAt(cx, cy, factor);
   };
 
@@ -151,7 +160,7 @@ export default function ImageViewer({ src, alt }: ImageViewerProps) {
         const cy = (pts[0].y + pts[1].y) / 2 - rect.top;
         const last = pinchRef.current.lastDist || dist;
         if (last > 0) {
-          const factor = Math.max(0.5, Math.min(2, dist / last));
+          const factor = Math.max(MIN_PINCH_FACTOR, Math.min(MAX_PINCH_FACTOR, dist / last));
           zoomAt(cx, cy, factor);
         }
         pinchRef.current.lastDist = dist;
@@ -180,12 +189,12 @@ export default function ImageViewer({ src, alt }: ImageViewerProps) {
   const zoomIn = useCallback(() => {
     const rect = wrapRef.current?.getBoundingClientRect();
     if (!rect) return;
-    zoomAt(rect.width/2, rect.height/2, 1.1);
+    zoomAt(rect.width / 2, rect.height / 2, ZOOM_STEP_FACTOR);
   }, [zoomAt]);
   const zoomOut = useCallback(() => {
     const rect = wrapRef.current?.getBoundingClientRect();
     if (!rect) return;
-    zoomAt(rect.width/2, rect.height/2, 1/1.1);
+    zoomAt(rect.width / 2, rect.height / 2, 1 / ZOOM_STEP_FACTOR);
   }, [zoomAt]);
   const fit = useCallback(() => {
     const wrap = wrapRef.current;
@@ -207,7 +216,7 @@ export default function ImageViewer({ src, alt }: ImageViewerProps) {
   }, [clampOffset, natural]);
 
   const onDblClick = () => {
-    if (Math.abs(scale - 1) < 0.01) fit()
+    if (Math.abs(scale - 1) < ACTUAL_SIZE_EPSILON) fit()
     else actual()
   }
 

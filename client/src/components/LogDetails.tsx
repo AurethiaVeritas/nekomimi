@@ -21,6 +21,9 @@ const LABELS: Record<string, string> = {
 }
 
 const IDENTITY_FIELDS = new Set(['id', 'rjcode', 'title'])
+const MS_PER_SECOND = 1000
+const SHORT_DURATION_THRESHOLD_MS = 10_000
+const MS_PER_MINUTE = 60_000
 
 const labelFor = (key: string) => LABELS[key] || key
   .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
@@ -29,9 +32,9 @@ const labelFor = (key: string) => LABELS[key] || key
 
 const scalarFor = (key: string, value: unknown) => {
   if (key === 'durationMs' && typeof value === 'number') {
-    if (value < 1000) return `${value} ms`
-    if (value < 60_000) return `${(value / 1000).toFixed(value < 10_000 ? 1 : 0)} s`
-    return `${Math.floor(value / 60_000)}m ${Math.round((value % 60_000) / 1000)}s`
+    if (value < MS_PER_SECOND) return `${value} ms`
+    if (value < MS_PER_MINUTE) return `${(value / MS_PER_SECOND).toFixed(value < SHORT_DURATION_THRESHOLD_MS ? 1 : 0)} s`
+    return `${Math.floor(value / MS_PER_MINUTE)}m ${Math.round((value % MS_PER_MINUTE) / MS_PER_SECOND)}s`
   }
   if (key === 'mode' && typeof value === 'string') {
     return ({

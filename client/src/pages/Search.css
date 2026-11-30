@@ -25,18 +25,6 @@
   }
 }
 
-.search-panel {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-md);
-}
-
-.search-panel__section {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-sm);
-}
-
 .search-results {
   display: flex;
   flex-direction: column;
@@ -119,11 +107,6 @@
   }
 }
 
-.search-scroll-sentinel {
-  width: 100%;
-  height: 1px;
-}
-
 .search-empty-state {
   margin-top: var(--space-md);
   text-align: center;
@@ -192,10 +175,6 @@
   background: rgba(255, 255, 255, 0.65);
 }
 
-.search-filter-group--compact {
-  padding: var(--space-sm) var(--space-md);
-}
-
 .search-filter-header {
   display: flex;
   align-items: center;
@@ -252,18 +231,6 @@
 .search-filter-clear:hover {
   background: rgba(100, 116, 139, 0.1);
   color: var(--color-text);
-}
-
-.search-filter-row {
-  display: grid;
-  gap: var(--space-md);
-  grid-template-columns: 1fr 1fr;
-}
-
-@media (max-width: 1023px) {
-  .search-filter-row {
-    grid-template-columns: 1fr;
-  }
 }
 
 .search-filter-list {
@@ -468,83 +435,6 @@
 .search-typeahead__details {
   flex: 1;
   min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-}
-
-.search-typeahead__badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0.125rem 0.5rem;
-  border-radius: var(--radius-pill);
-  border: 1px solid var(--color-border);
-  font-size: 0.75rem;
-}
-
-.search-typeahead__count {
-  font-size: 0.75rem;
-  color: var(--color-text-muted);
-}
-
-.search-section {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-xs);
-}
-
-.search-section__label {
-  font-size: 0.8rem;
-  font-weight: 500;
-  color: var(--color-text-muted);
-}
-
-.search-section__list {
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-sm);
-  max-height: 12rem;
-  overflow: auto;
-}
-
-@media (min-width: 768px) {
-  .search-section__list {
-    max-height: none;
-  }
-}
-
-.search-option {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-sm);
-  font-size: 0.85rem;
-  padding: 0 0 var(--space-xs);
-}
-
-.search-option:last-child {
-  padding-bottom: 0;
-}
-
-.search-option__name {
-  display: flex;
-  align-items: center;
-  gap: var(--space-xs);
-  min-width: 0;
-  flex: 1;
-}
-
-.search-option__count {
-  font-size: 0.75rem;
-  color: var(--color-text-muted);
-}
-
-.search-option--wrap {
-  flex-wrap: wrap;
-}
-
-.search-action-row {
   display: flex;
   align-items: center;
   gap: var(--space-sm);

@@ -1,5 +1,8 @@
 const MINUTE_MS = 60 * 1000;
+const MINUTES_PER_DAY = 24 * 60;
 const MAX_SEARCH_MINUTES = 49 * 60;
+const MAX_HOUR = 23;
+const MAX_MINUTE = 59;
 
 const formatterCache = new Map<string, Intl.DateTimeFormat>();
 
@@ -46,8 +49,8 @@ export function msUntilNextDaily(timeStr: string | undefined, timeZone: string, 
   const match = typeof timeStr === 'string' ? /^(\d{1,2}):(\d{2})$/.exec(timeStr.trim()) : null;
   if (!match || !isValidTimeZone(timeZone)) return 0;
 
-  const hour = Math.max(0, Math.min(23, Number.parseInt(match[1], 10) || 0));
-  const minute = Math.max(0, Math.min(59, Number.parseInt(match[2], 10) || 0));
+  const hour = Math.max(0, Math.min(MAX_HOUR, Number.parseInt(match[1], 10) || 0));
+  const minute = Math.max(0, Math.min(MAX_MINUTE, Number.parseInt(match[2], 10) || 0));
   const formatter = getTimeFormatter(timeZone);
   const firstCandidateMs = Math.floor(now.getTime() / MINUTE_MS) * MINUTE_MS + MINUTE_MS;
 
@@ -61,5 +64,5 @@ export function msUntilNextDaily(timeStr: string | undefined, timeZone: string, 
     }
   }
 
-  return 24 * 60 * MINUTE_MS;
+  return MINUTES_PER_DAY * MINUTE_MS;
 }

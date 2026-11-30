@@ -219,43 +219,6 @@
   }
 }
 
-.form-checkbox-label {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-sm);
-  padding: var(--space-md);
-  background: rgba(100, 116, 139, 0.05);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  transition:
-    background-color var(--transition-base),
-    border-color var(--transition-base);
-}
-
-.form-checkbox-label:hover {
-  background: rgba(100, 116, 139, 0.08);
-  border-color: var(--color-accent);
-}
-
-.form-checkbox-text {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  flex: 1;
-}
-
-.form-checkbox-title {
-  font-size: 0.9375rem;
-  font-weight: 500;
-  color: var(--color-text);
-}
-
-.form-checkbox-desc {
-  font-size: 0.8125rem;
-  color: var(--color-text-muted);
-}
-
 /* Actions */
 .edit-actions {
   display: flex;

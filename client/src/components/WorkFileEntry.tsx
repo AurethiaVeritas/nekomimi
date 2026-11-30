@@ -2,20 +2,24 @@ import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
 import type { FileItem } from '../types'
 import { isVideo, isPdf } from '../lib/fileTypes'
 
+const BYTES_PER_KIB = 1024
+const SECONDS_PER_HOUR = 3600
+const SECONDS_PER_MINUTE = 60
+
 function formatSize(bytes: number | undefined) {
   if (!Number.isFinite(bytes)) return ''
   const units = ['B','KB','MB','GB']
   let n = bytes as number; let u = 0
-  while (n >= 1024 && u < units.length-1) { n /= 1024; u++ }
+  while (n >= BYTES_PER_KIB && u < units.length - 1) { n /= BYTES_PER_KIB; u++ }
   return `${n.toFixed(1)} ${units[u]}`
 }
 
 function formatDuration(seconds: number) {
   if (!Number.isFinite(seconds) || seconds < 0) return ''
   const total = Math.max(0, Math.round(seconds))
-  const hrs = Math.floor(total / 3600)
-  const mins = Math.floor((total % 3600) / 60)
-  const secs = total % 60
+  const hrs = Math.floor(total / SECONDS_PER_HOUR)
+  const mins = Math.floor((total % SECONDS_PER_HOUR) / SECONDS_PER_MINUTE)
+  const secs = total % SECONDS_PER_MINUTE
   const mm = hrs > 0 ? String(mins).padStart(2, '0') : String(mins)
   const ss = String(secs).padStart(2, '0')
   if (hrs > 0) return `${hrs}:${mm}:${ss}`

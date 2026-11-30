@@ -12,11 +12,27 @@ const DATA_DIR = resolvePathSafe(config.dataDir);
 const USERS_PATH = path.join(DATA_DIR, 'users.json');
 const SECRET_PATH = path.join(DATA_DIR, 'secret.key');
 const TOKEN_COOKIE = 'auth';
+const PRIVATE_FILE_MODE = 0o600;
+const FILE_PERMISSION_MASK = 0o777;
+const SETUP_TOKEN_BYTES = 32;
+const SECRET_KEY_BYTES = 32;
+const SETUP_TOKEN_PATTERN = /^[a-f0-9]{64}$/;
+const AUTH_RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
+const AUTH_RATE_LIMIT_MAX_ATTEMPTS = 5;
+const MS_PER_SECOND = 1000;
+const JWT_EXPIRES_IN_SECONDS = 60 * 60 * 24 * 7;
+const JWT_PART_COUNT = 3;
+const PASSWORD_SALT_BYTES = 16;
+const PASSWORD_PBKDF2_ITERATIONS = 210_000;
+const PASSWORD_KEY_LENGTH = 64;
+const PASSWORD_DIGEST = 'sha512';
+const MIN_USERNAME_LENGTH = 3;
+const MIN_PASSWORD_LENGTH = 12;
 let setupToken: string | null = null;
 
 // Initialize once at startup, before accepting requests. Never persist or expose over HTTP.
 export function initializeAccountSetup(): void {
-  setupToken = readUsers().users.length === 0 ? crypto.randomBytes(32).toString('hex') : null;
+  setupToken = readUsers().users.length === 0 ? crypto.randomBytes(SETUP_TOKEN_BYTES).toString('hex') : null;
   if (setupToken) process.stdout.write(`[startup] Account setup token: ${setupToken}\n`);
 }
 
@@ -54,8 +70,8 @@ const noopLimiter: RateLimitRequestHandler = ((_req: Request, _res: Response, ne
 const authLimiter: RateLimitRequestHandler = process.env.NODE_ENV === 'test'
   ? noopLimiter
   : rateLimit({
-    windowMs: 15 * 60 * 1000,
-    max: 5,
+    windowMs: AUTH_RATE_LIMIT_WINDOW_MS,
+    max: AUTH_RATE_LIMIT_MAX_ATTEMPTS,
     message: 'Too many authentication attempts, please try again later',
     standardHeaders: true,
     legacyHeaders: false,
@@ -64,11 +80,11 @@ const authLimiter: RateLimitRequestHandler = process.env.NODE_ENV === 'test'
 
 function ensureDataFiles(): void {
   ensureDirectory(DATA_DIR);
-  if (!fs.existsSync(USERS_PATH)) fs.writeFileSync(USERS_PATH, JSON.stringify({ users: [] }), { mode: 0o600 });
-  if (!fs.existsSync(SECRET_PATH)) fs.writeFileSync(SECRET_PATH, crypto.randomBytes(32), { mode: 0o600 });
+  if (!fs.existsSync(USERS_PATH)) fs.writeFileSync(USERS_PATH, JSON.stringify({ users: [] }), { mode: PRIVATE_FILE_MODE });
+  if (!fs.existsSync(SECRET_PATH)) fs.writeFileSync(SECRET_PATH, crypto.randomBytes(SECRET_KEY_BYTES), { mode: PRIVATE_FILE_MODE });
   if (process.platform !== 'win32') {
     for (const filePath of [USERS_PATH, SECRET_PATH]) {
-      if ((fs.statSync(filePath).mode & 0o777) !== 0o600) fs.chmodSync(filePath, 0o600);
+      if ((fs.statSync(filePath).mode & FILE_PERMISSION_MASK) !== PRIVATE_FILE_MODE) fs.chmodSync(filePath, PRIVATE_FILE_MODE);
     }
   }
 }
@@ -79,7 +95,7 @@ function readUsers(): UserStore {
   let migrated = false;
   const users = Array.isArray(store?.users) ? store.users.flatMap(user => {
     if (!user || !Number.isSafeInteger(user.id) || user.id <= 0
-      || typeof user.username !== 'string' || user.username.length < 3
+      || typeof user.username !== 'string' || user.username.length < MIN_USERNAME_LENGTH
       || !user.pass || typeof user.pass.salt !== 'string' || Buffer.from(user.pass.salt, 'base64').length === 0
       || typeof user.pass.hash !== 'string'
       || !Number.isSafeInteger(user.pass.iterations) || user.pass.iterations <= 0
@@ -110,9 +126,9 @@ function b64url(buf: Buffer | string): string {
   return Buffer.from(buf).toString('base64').replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');
 }
 
-export function signJWT(payload: Record<string, unknown>, expiresInSec = 60 * 60 * 24 * 7): string {
+export function signJWT(payload: Record<string, unknown>, expiresInSec = JWT_EXPIRES_IN_SECONDS): string {
   const header = { alg: 'HS256', typ: 'JWT' };
-  const now = Math.floor(Date.now() / 1000);
+  const now = Math.floor(Date.now() / MS_PER_SECOND);
   const body = { ...payload, iat: now, exp: now + expiresInSec };
   const encHeader = b64url(JSON.stringify(header));
   const encBody = b64url(JSON.stringify(body));
@@ -124,7 +140,7 @@ export function signJWT(payload: Record<string, unknown>, expiresInSec = 60 * 60
 function verifyJWT(token: string): JwtPayload | null {
   try {
     const parts = token.split('.');
-    if (parts.length !== 3 || parts.some(part => !/^[A-Za-z0-9_-]+$/.test(part))) return null;
+    if (parts.length !== JWT_PART_COUNT || parts.some(part => !/^[A-Za-z0-9_-]+$/.test(part))) return null;
     const [h, p, s] = parts;
     const header = JSON.parse(Buffer.from(h, 'base64url').toString('utf8'));
     if (header?.alg !== 'HS256' || header?.typ !== 'JWT') return null;
@@ -133,7 +149,7 @@ function verifyJWT(token: string): JwtPayload | null {
     const gotSig = Buffer.from(s.replace(/-/g, '+').replace(/_/g, '/'), 'base64');
     if (!crypto.timingSafeEqual(expSig, gotSig)) return null;
     const payload = JSON.parse(Buffer.from(p, 'base64').toString('utf8')) as JwtPayload;
-    if (!payload || !Number.isSafeInteger(payload.exp) || Math.floor(Date.now() / 1000) >= payload.exp!) return null;
+    if (!payload || !Number.isSafeInteger(payload.exp) || Math.floor(Date.now() / MS_PER_SECOND) >= payload.exp!) return null;
     if (!Number.isSafeInteger(payload.sub) || payload.sub! <= 0) return null;
     return payload;
   } catch {
@@ -141,12 +157,15 @@ function verifyJWT(token: string): JwtPayload | null {
   }
 }
 
-function hashPassword(password: string, salt = crypto.randomBytes(16)): PasswordRecord {
-  const iterations = 210000;
-  const keylen = 64;
-  const digest = 'sha512';
-  const hash = crypto.pbkdf2Sync(password, salt, iterations, keylen, digest);
-  return { salt: salt.toString('base64'), hash: hash.toString('base64'), iterations, digest, keylen };
+function hashPassword(password: string, salt = crypto.randomBytes(PASSWORD_SALT_BYTES)): PasswordRecord {
+  const hash = crypto.pbkdf2Sync(password, salt, PASSWORD_PBKDF2_ITERATIONS, PASSWORD_KEY_LENGTH, PASSWORD_DIGEST);
+  return {
+    salt: salt.toString('base64'),
+    hash: hash.toString('base64'),
+    iterations: PASSWORD_PBKDF2_ITERATIONS,
+    digest: PASSWORD_DIGEST,
+    keylen: PASSWORD_KEY_LENGTH,
+  };
 }
 
 function verifyPassword(password: string, record: PasswordRecord): boolean {
@@ -182,7 +201,7 @@ function setAuthCookie(res: Response, token: string): void {
     'Path=/',
     'HttpOnly',
     'SameSite=Strict', // Changed from Lax to Strict for CSRF protection
-    `Max-Age=${60 * 60 * 24 * 7}`,
+    `Max-Age=${JWT_EXPIRES_IN_SECONDS}`,
   ];
   if (secure) attrs.push('Secure');
   res.setHeader('Set-Cookie', attrs.join('; '));
@@ -219,7 +238,7 @@ export function requireAuth(req: Request, res: Response, next: NextFunction): vo
 function requireSetupToken(req: Request, res: Response): boolean {
   const suppliedToken = req.body?.setupToken;
   if (!setupToken || typeof suppliedToken !== 'string'
-    || !/^[a-f0-9]{64}$/.test(suppliedToken)
+    || !SETUP_TOKEN_PATTERN.test(suppliedToken)
     || !crypto.timingSafeEqual(Buffer.from(suppliedToken), Buffer.from(setupToken))) {
     res.status(403).json({ error: 'Invalid or missing setup token. Use the token from the server terminal.' });
     return false;
@@ -247,8 +266,8 @@ export function mountAuthRoutes(app: Express): void {
     if (!requireSetupToken(req, res)) return;
     const { username, password } = (req.body || {}) as { username?: string; password?: string };
     if (!username || !password) return res.status(400).json({ error: 'Missing username or password' });
-    if (String(username).length < 3) return res.status(400).json({ error: 'Username too short' });
-    if (String(password).length < 12) return res.status(400).json({ error: 'Password must be at least 12 characters' });
+    if (String(username).length < MIN_USERNAME_LENGTH) return res.status(400).json({ error: 'Username too short' });
+    if (String(password).length < MIN_PASSWORD_LENGTH) return res.status(400).json({ error: `Password must be at least ${MIN_PASSWORD_LENGTH} characters` });
     const pass = hashPassword(String(password));
     const user: StoredUser = { id: 1, username: String(username), pass, sessionVersion: 1 };
     db.users.push(user);
@@ -310,8 +329,8 @@ export function mountAuthRoutes(app: Express): void {
     if (!user || !verifyPassword(currentPassword, user.pass)) {
       return res.status(401).json({ error: 'Current password incorrect' });
     }
-    if (newPassword.length < 12) {
-      return res.status(400).json({ error: 'New password must be at least 12 characters' });
+    if (newPassword.length < MIN_PASSWORD_LENGTH) {
+      return res.status(400).json({ error: `New password must be at least ${MIN_PASSWORD_LENGTH} characters` });
     }
     user.pass = hashPassword(newPassword);
     user.sessionVersion += 1;

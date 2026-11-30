@@ -165,6 +165,7 @@ async function save() {
 }
 
 // Debounce state for save batching to reduce GC pressure during bulk operations
+const SAVE_DEBOUNCE_MS = 1000;
 let saveTimeout: NodeJS.Timeout | null = null;
 let savePending = false;
 
@@ -177,7 +178,7 @@ async function debouncedSave() {
     if (!savePending) return;
     savePending = false;
     await save();
-  }, 1000);
+  }, SAVE_DEBOUNCE_MS);
 }
 
 // Force immediate save - use for critical operations or shutdown
@@ -648,7 +649,7 @@ function collectionAgeRatings(row: ParamsObject): AgeRating[] {
 }
 
 function legacyContentFilter(ratings: AgeRating[]): DbCollectionContentFilter | 'custom' {
-  return ratings.length === 3 ? 'all' : ratings.length === 1 ? ratings[0] : 'custom';
+  return ratings.length === ALL_AGE_RATINGS.length ? 'all' : ratings.length === 1 ? ratings[0] : 'custom';
 }
 
 function getCollectionRow(ownerUserId: number, id: number | string): ParamsObject | null {
@@ -706,7 +707,7 @@ function collectionWorkQuery(row: ParamsObject) {
   const match: DbCollectionMatch = row.match_logic === 'or' ? 'or' : 'and';
   const ageRatings = collectionAgeRatings(row);
   const smart = buildSmartCollectionWhere(parseCollectionTags(row.tags_json), match);
-  const contentClause = ageRatings.length === 0 ? '0 = 1' : ageRatings.length === 3 ? '1 = 1' : `works.age_rating IN (${ageRatings.map(rating => `'${rating}'`).join(', ')})`;
+  const contentClause = ageRatings.length === 0 ? '0 = 1' : ageRatings.length === ALL_AGE_RATINGS.length ? '1 = 1' : `works.age_rating IN (${ageRatings.map(rating => `'${rating}'`).join(', ')})`;
   return {
     fromClause: 'FROM works',
     whereClause: `WHERE (${smart.clause}) AND ${contentClause}`,

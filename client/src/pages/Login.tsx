@@ -5,6 +5,10 @@ import { bootstrap, login, me, verifySetupToken } from '../lib/auth'
 import { useI18n } from '../lib/i18n'
 import './Login.css'
 
+const MIN_USERNAME_LENGTH = 3
+const MIN_BOOTSTRAP_PASSWORD_LENGTH = 12
+const MIN_LOGIN_PASSWORD_LENGTH = 6
+
 export default function Login() {
   const { t } = useI18n()
   const [mode, setMode] = useState<'login' | 'token' | 'bootstrap'>('login')
@@ -67,11 +71,11 @@ export default function Login() {
           <>
             <div className="form-row">
               <label className="text-small text-muted" htmlFor="username">{t('Username')}</label>
-              <input id="username" name="username" className="input" autoComplete="username" value={username} onChange={e => setUsername(e.target.value)} required minLength={3} />
+              <input id="username" name="username" className="input" autoComplete="username" value={username} onChange={e => setUsername(e.target.value)} required minLength={MIN_USERNAME_LENGTH} />
             </div>
             <div className="form-row">
               <label className="text-small text-muted" htmlFor="password">{t('Password')}</label>
-              <input id="password" name="password" className="input" type="password" autoComplete={mode === 'bootstrap' ? 'new-password' : 'current-password'} value={password} onChange={e => setPassword(e.target.value)} required minLength={mode === 'bootstrap' ? 12 : 6} />
+              <input id="password" name="password" className="input" type="password" autoComplete={mode === 'bootstrap' ? 'new-password' : 'current-password'} value={password} onChange={e => setPassword(e.target.value)} required minLength={mode === 'bootstrap' ? MIN_BOOTSTRAP_PASSWORD_LENGTH : MIN_LOGIN_PASSWORD_LENGTH} />
             </div>
           </>
         )}

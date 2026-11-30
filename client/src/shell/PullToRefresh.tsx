@@ -2,12 +2,18 @@ import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import './PullToRefresh.css'
 
+const DEFAULT_PULL_THRESHOLD_PX = 140
+const MAX_PULL_MULTIPLIER = 2
+const PULL_TRANSLATE_FACTOR = 0.4
+const MIN_PULL_OPACITY = 0.03
+const ARROW_FULL_ROTATION_DEG = 180
+
 type PullToRefreshProps = {
   onRefresh?: () => Promise<void> | void;
   threshold?: number;
 };
 
-export default function PullToRefresh({ onRefresh, threshold = 140 }: PullToRefreshProps) {
+export default function PullToRefresh({ onRefresh, threshold = DEFAULT_PULL_THRESHOLD_PX }: PullToRefreshProps) {
   const enabled = typeof window !== 'undefined' && 'ontouchstart' in window
   const startY = useRef(0)
   const pulling = useRef(false)
@@ -36,7 +42,7 @@ export default function PullToRefresh({ onRefresh, threshold = 140 }: PullToRefr
       const y = (e.touches?.[0]?.clientY) ?? 0
       const d = Math.max(0, y - startY.current)
       if (d > 0) e.preventDefault()
-      const nextDistance = Math.min(d, threshold * 2)
+      const nextDistance = Math.min(d, threshold * MAX_PULL_MULTIPLIER)
       distanceRef.current = nextDistance
       setDist(nextDistance)
     }
@@ -78,14 +84,14 @@ export default function PullToRefresh({ onRefresh, threshold = 140 }: PullToRefr
 
   // Inline styles to avoid janky CSS transitions during slow pulls
   const wrapperStyle: CSSProperties & { "--ptr-progress": number } = {
-    transform: `translateY(${dist * 0.4}px)`,
-    opacity: refreshing ? 1 : Math.max(0.03, progress),
+    transform: `translateY(${dist * PULL_TRANSLATE_FACTOR}px)`,
+    opacity: refreshing ? 1 : Math.max(MIN_PULL_OPACITY, progress),
     "--ptr-progress": progress,
   }
 
   const arrowStyle = refreshing
     ? { display: 'none' }
-    : { transform: `rotate(${progress * 180}deg)`, opacity: progress, transition: 'none' }
+    : { transform: `rotate(${progress * ARROW_FULL_ROTATION_DEG}deg)`, opacity: progress, transition: 'none' }
 
   const spinnerStyle = refreshing
     ? { display: 'inline-block', opacity: 1 }

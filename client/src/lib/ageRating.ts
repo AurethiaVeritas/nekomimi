@@ -13,7 +13,7 @@ export function ratingsFromContentFilter(filter: unknown): AgeRating[] {
 }
 
 export function ageRatingsLabel(ratings: readonly AgeRating[]): string {
-  if (ratings.length === 3) return 'all content'
+  if (ratings.length === ALL_AGE_RATINGS.length) return 'all content'
   if (ratings.length === 0) return 'no content'
   if (ratings.length === 1) return `${ageRatingLabel(ratings[0])} only`
   return ratings.map(ageRatingLabel).join(' + ')

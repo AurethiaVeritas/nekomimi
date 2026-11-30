@@ -8,15 +8,33 @@ import type { AgeRating } from '../types/shared';
 import { DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, withPaginationMetadata, toStringParam, toArrayParam, getErrorMessage } from './requestUtils';
 
 const router = Router();
+const ALL_AGE_RATINGS: readonly AgeRating[] = ['sfw', 'r15', 'r18'];
+const MAX_COLLECTION_NAME_LENGTH = 100;
+const MAX_COLLECTION_TAG_LENGTH = 80;
+const MAX_SMART_COLLECTION_TAGS = 50;
+
+function isAgeRating(value: unknown): value is AgeRating {
+  return typeof value === 'string' && ALL_AGE_RATINGS.includes(value as AgeRating);
+}
+
+function parsePaginationQuery(query: Request['query']): { page: number; pageSize: number } {
+  const parsedPage = parseInt(toStringParam(query?.page) ?? '', 10);
+  const page = Number.isFinite(parsedPage) && parsedPage >= 1 ? parsedPage : 1;
+  const parsedPageSize = parseInt(toStringParam(query?.pageSize) ?? '', 10);
+  const pageSize = Number.isFinite(parsedPageSize) && parsedPageSize >= 1
+    ? Math.min(parsedPageSize, MAX_PAGE_SIZE)
+    : DEFAULT_PAGE_SIZE;
+  return { page, pageSize };
+}
 
 function parseAgeRatingsQuery(input: unknown): { ratings?: AgeRating[]; error?: string } {
   if (input === undefined) return {};
   const values = toArrayParam(input);
   if (values.length === 1 && values[0] === 'none') return { ratings: [] };
-  if (values.length === 0 || values.some(value => value !== 'sfw' && value !== 'r15' && value !== 'r18')) {
+  if (values.length === 0 || values.some(value => !isAgeRating(value))) {
     return { error: 'ageRating must contain only "sfw", "r15", or "r18", or be "none"' };
   }
-  return { ratings: (['sfw', 'r15', 'r18'] as AgeRating[]).filter(rating => values.includes(rating)) };
+  return { ratings: ALL_AGE_RATINGS.filter(rating => values.includes(rating)) };
 }
 
 function parseWorkFilters(query: Request['query']): { value?: Parameters<typeof searchWorkFacets>[0]; error?: string } {
@@ -37,22 +55,11 @@ function parseWorkFilters(query: Request['query']): { value?: Parameters<typeof 
 // List works (supports pagination + filtering)
 router.get('/api/works', async (req, res) => {
   try {
-    const page = toStringParam(req.query?.page);
-    const pageSize = toStringParam(req.query?.pageSize);
     const filters = parseWorkFilters(req.query);
     if (filters.error) return res.status(400).json({ error: filters.error });
     const sort = toStringParam(req.query?.sort);
-    const pageNumber = (() => {
-      const n = parseInt(page ?? '', 10);
-      if (Number.isFinite(n) && n >= 1) return n;
-      return 1;
-    })();
-    const perPage = (() => {
-      const n = parseInt(pageSize ?? '', 10);
-      if (Number.isFinite(n) && n >= 1) return Math.min(n, MAX_PAGE_SIZE);
-      return DEFAULT_PAGE_SIZE;
-    })();
-    const searchOptions: Parameters<typeof searchWorks>[0] = { ...filters.value, page: pageNumber, pageSize: perPage, sort };
+    const { page, pageSize } = parsePaginationQuery(req.query);
+    const searchOptions: Parameters<typeof searchWorks>[0] = { ...filters.value, page, pageSize, sort };
     const result = await searchWorks(searchOptions);
     res.json(withPaginationMetadata(result));
   } catch (e) {
@@ -90,7 +97,7 @@ function normalizeCollectionPayloadTags(input: unknown): string[] | null {
     const name = value.trim();
     const key = name.toLowerCase();
     if (!name || seen.has(key)) continue;
-    if (name.length > 80) return null;
+    if (name.length > MAX_COLLECTION_TAG_LENGTH) return null;
     seen.add(key);
     tags.push(name);
   }
@@ -105,7 +112,7 @@ function validateCollectionPayload(
   const rawName = payload.name === undefined ? existing?.name : payload.name;
   if (typeof rawName !== 'string' || !rawName.trim()) return { error: 'Collection name is required' };
   const name = rawName.trim();
-  if (name.length > 100) return { error: 'Collection name must be 100 characters or fewer' };
+  if (name.length > MAX_COLLECTION_NAME_LENGTH) return { error: `Collection name must be ${MAX_COLLECTION_NAME_LENGTH} characters or fewer` };
 
   const rawType = payload.type === undefined ? existing?.type ?? 'manual' : payload.type;
   if (rawType !== 'manual' && rawType !== 'smart') return { error: 'Collection type must be manual or smart' };
@@ -117,24 +124,24 @@ function validateCollectionPayload(
 
   let ageRatings: AgeRating[];
   if (payload.ageRatings !== undefined) {
-    if (!Array.isArray(payload.ageRatings) || payload.ageRatings.some(value => value !== 'sfw' && value !== 'r15' && value !== 'r18')) {
+    if (!Array.isArray(payload.ageRatings) || payload.ageRatings.some(value => !isAgeRating(value))) {
       return { error: 'Collection ageRatings must be an array of "sfw", "r15", and/or "r18"' };
     }
-    ageRatings = (['sfw', 'r15', 'r18'] as AgeRating[]).filter(rating => (payload.ageRatings as AgeRating[]).includes(rating));
+    ageRatings = ALL_AGE_RATINGS.filter(rating => (payload.ageRatings as AgeRating[]).includes(rating));
   } else if (payload.contentFilter !== undefined) {
     const filter = payload.contentFilter;
-    if (filter !== 'sfw' && filter !== 'r15' && filter !== 'r18' && filter !== 'all' && filter !== 'nsfw') {
+    if (!isAgeRating(filter) && filter !== 'all' && filter !== 'nsfw') {
       return { error: 'Collection contentFilter must be "sfw", "r15", "r18", or "all"' };
     }
-    ageRatings = filter === 'all' ? ['sfw', 'r15', 'r18'] : [filter === 'nsfw' ? 'r18' : filter];
+    ageRatings = filter === 'all' ? [...ALL_AGE_RATINGS] : [filter === 'nsfw' ? 'r18' : filter];
   } else {
-    ageRatings = existing?.ageRatings ?? ['sfw', 'r15', 'r18'];
+    ageRatings = existing?.ageRatings ?? [...ALL_AGE_RATINGS];
   }
 
   const rawTags = payload.tags === undefined ? existing?.tags ?? [] : payload.tags;
   const tags = normalizeCollectionPayloadTags(rawTags);
-  if (tags === null) return { error: 'Collection tags must be an array of tag names up to 80 characters each' };
-  if (tags.length > 50) return { error: 'Smart collections support up to 50 tags' };
+  if (tags === null) return { error: `Collection tags must be an array of tag names up to ${MAX_COLLECTION_TAG_LENGTH} characters each` };
+  if (tags.length > MAX_SMART_COLLECTION_TAGS) return { error: `Smart collections support up to ${MAX_SMART_COLLECTION_TAGS} tags` };
   if (type === 'smart' && tags.length === 0) return { error: 'Smart collections require at least one tag' };
 
   return {
@@ -142,7 +149,7 @@ function validateCollectionPayload(
       name,
       type,
       match,
-      ageRatings: type === 'smart' ? ageRatings : ['sfw', 'r15', 'r18'],
+      ageRatings: type === 'smart' ? ageRatings : [...ALL_AGE_RATINGS],
       tags: type === 'smart' ? tags : [],
     },
   };
@@ -181,8 +188,7 @@ router.post('/api/collections', async (req, res) => {
 
 router.get('/api/collections/:id/works', async (req, res) => {
   try {
-    const page = Math.max(1, parseInt(toStringParam(req.query?.page) || '1', 10) || 1);
-    const pageSize = Math.min(MAX_PAGE_SIZE, Math.max(1, parseInt(toStringParam(req.query?.pageSize) || String(DEFAULT_PAGE_SIZE), 10) || DEFAULT_PAGE_SIZE));
+    const { page, pageSize } = parsePaginationQuery(req.query);
     const sort = toStringParam(req.query?.sort);
     const result = await searchCollectionWorks(req.user!.id, req.params.id, { page, pageSize, sort });
     if (!result) return res.status(404).json({ error: 'Collection not found' });

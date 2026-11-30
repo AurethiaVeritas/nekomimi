@@ -97,14 +97,18 @@ export function inspectListedButInaccessiblePath(
 // - If 7 digits, left-pad to 8 (e.g., 1332445 -> 01332445)
 // - If 8 digits, keep
 // - If > 8 digits, keep last 8
+const RJ_SHORT_LENGTH = 6;
+const RJ_PADDED_TRIGGER_LENGTH = 7;
+const RJ_LONG_LENGTH = 8;
+
 export function formatID(id: string | number): string {
   const n = String(id).replace(/[^0-9]/g, '');
   if (!n) return '';
-  if (n.length <= 6) return n.padStart(6, '0');
-  if (n.length === 7) return n.padStart(8, '0');
-  if (n.length === 8) return n;
+  if (n.length <= RJ_SHORT_LENGTH) return n.padStart(RJ_SHORT_LENGTH, '0');
+  if (n.length === RJ_PADDED_TRIGGER_LENGTH) return n.padStart(RJ_LONG_LENGTH, '0');
+  if (n.length === RJ_LONG_LENGTH) return n;
   // Unexpected longer input; keep last 8 to be safe
-  return n.slice(-8);
+  return n.slice(-RJ_LONG_LENGTH);
 }
 
 // Resolve a path within the project workspace safely

@@ -17,8 +17,16 @@ function ViewerContent({ viewer }: { viewer: ViewerState }) {
   }
 }
 
+const IMAGE_VIEWER_MAX_WIDTH = 1152
+const MEDIA_VIEWER_MAX_WIDTH = 1024
+const DEFAULT_VIEWER_MAX_WIDTH = 896
+
 export default function MediaViewer({ viewer, onClose }: MediaViewerProps) {
-  const maxWidth = viewer.type === 'image' ? 1152 : viewer.type === 'video' || viewer.type === 'pdf' ? 1024 : 896
+  const maxWidth = viewer.type === 'image'
+    ? IMAGE_VIEWER_MAX_WIDTH
+    : viewer.type === 'video' || viewer.type === 'pdf'
+      ? MEDIA_VIEWER_MAX_WIDTH
+      : DEFAULT_VIEWER_MAX_WIDTH
   return (
     <Modal open={viewer.open} onClose={onClose} title={viewer.title || ''} maxWidth={maxWidth}>
       <div className="media-viewer-content">

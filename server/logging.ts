@@ -76,12 +76,17 @@ export function humanizeLogKey(key: string): string {
     .replace(/^./, char => char.toUpperCase());
 }
 
+const MS_PER_SECOND = 1000;
+const SHORT_DURATION_THRESHOLD_MS = 10_000;
+const MS_PER_MINUTE = 60_000;
+const LOG_LEVEL_PAD_WIDTH = 5;
+
 export function formatLogScalar(key: string, value: unknown): string {
   if (key === 'durationMs' && typeof value === 'number') {
-    if (value < 1000) return `${value} ms`;
-    if (value < 60_000) return `${(value / 1000).toFixed(value < 10_000 ? 1 : 0)} s`;
-    const minutes = Math.floor(value / 60_000);
-    const seconds = Math.round((value % 60_000) / 1000);
+    if (value < MS_PER_SECOND) return `${value} ms`;
+    if (value < MS_PER_MINUTE) return `${(value / MS_PER_SECOND).toFixed(value < SHORT_DURATION_THRESHOLD_MS ? 1 : 0)} s`;
+    const minutes = Math.floor(value / MS_PER_MINUTE);
+    const seconds = Math.round((value % MS_PER_MINUTE) / MS_PER_SECOND);
     return `${minutes}m ${seconds}s`;
   }
 
@@ -138,7 +143,7 @@ function formatDetailLines(data: unknown, indent = '  '): string[] {
 }
 
 export function formatConsoleLog(entry: LogEntry): string {
-  const level = entry.level.toUpperCase().padEnd(5);
+  const level = entry.level.toUpperCase().padEnd(LOG_LEVEL_PAD_WIDTH);
   const header = `${entry.timestamp} ${level} ${entry.message || '(no message)'}`;
   if (entry.data === undefined) return header;
 

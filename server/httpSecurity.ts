@@ -109,10 +109,25 @@ export function streamOpenedFile(
 
 export type ImageExtension = '.jpg' | '.jpeg' | '.png' | '.webp';
 
+const JPEG_MAGIC_BYTES = Buffer.from([0xff, 0xd8, 0xff]);
+const PNG_MAGIC_BYTES = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+const WEBP_HEADER_MIN_BYTES = 12;
+const WEBP_RIFF_START = 0;
+const WEBP_RIFF_END = 4;
+const WEBP_FORMAT_START = 8;
+const WEBP_FORMAT_END = 12;
+const IMAGE_HEADER_PROBE_BYTES = 16;
+const PRIVATE_FILE_MODE = 0o600;
+const ALLOWED_REMOTE_COVER_DOMAINS = ['dlsite.com', 'dlsite.jp', 'asmr-200.com'];
+
 export function detectImageExtension(header: Buffer): ImageExtension | null {
-  if (header.length >= 3 && header[0] === 0xff && header[1] === 0xd8 && header[2] === 0xff) return '.jpg';
-  if (header.length >= 8 && header.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return '.png';
-  if (header.length >= 12 && header.toString('ascii', 0, 4) === 'RIFF' && header.toString('ascii', 8, 12) === 'WEBP') return '.webp';
+  if (header.length >= JPEG_MAGIC_BYTES.length && header.subarray(0, JPEG_MAGIC_BYTES.length).equals(JPEG_MAGIC_BYTES)) return '.jpg';
+  if (header.length >= PNG_MAGIC_BYTES.length && header.subarray(0, PNG_MAGIC_BYTES.length).equals(PNG_MAGIC_BYTES)) return '.png';
+  if (
+    header.length >= WEBP_HEADER_MIN_BYTES
+    && header.toString('ascii', WEBP_RIFF_START, WEBP_RIFF_END) === 'RIFF'
+    && header.toString('ascii', WEBP_FORMAT_START, WEBP_FORMAT_END) === 'WEBP'
+  ) return '.webp';
   return null;
 }
 
@@ -134,7 +149,7 @@ export function receiveValidatedImage(
 ): Promise<void> {
   const stage = `${destination}.upload-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}`;
   return new Promise((resolve, reject) => {
-    const output = fs.createWriteStream(stage, { flags: 'wx', mode: 0o600 });
+    const output = fs.createWriteStream(stage, { flags: 'wx', mode: PRIVATE_FILE_MODE });
     let bytes = 0;
     let header = Buffer.alloc(0);
     let finished = false;
@@ -157,7 +172,9 @@ export function receiveValidatedImage(
     output.on('error', error => fail(error));
     req.on('data', (chunk: Buffer) => {
       bytes += chunk.length;
-      if (header.length < 16) header = Buffer.concat([header, chunk.subarray(0, 16 - header.length)]);
+      if (header.length < IMAGE_HEADER_PROBE_BYTES) {
+        header = Buffer.concat([header, chunk.subarray(0, IMAGE_HEADER_PROBE_BYTES - header.length)]);
+      }
       if (bytes > maxBytes) fail(new UploadError(`Cover exceeds the ${maxBytes}-byte limit`, 413));
     });
     output.on('finish', () => {
@@ -196,7 +213,7 @@ export function readValidatedImage(filePath: string, maxBytes: number, allowedRo
 export function writeFileAtomically(destination: string, body: Buffer): void {
   const stage = `${destination}.write-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}`;
   try {
-    fs.writeFileSync(stage, body, { flag: 'wx', mode: 0o600 });
+    fs.writeFileSync(stage, body, { flag: 'wx', mode: PRIVATE_FILE_MODE });
     fs.renameSync(stage, destination);
   } catch (error) {
     try { fs.unlinkSync(stage); } catch { }
@@ -209,7 +226,7 @@ export function isAllowedRemoteCoverUrl(value: string): boolean {
     const url = new URL(value);
     if (url.protocol !== 'https:' || url.username || url.password || url.port) return false;
     const hostname = url.hostname.toLowerCase().replace(/\.$/, '');
-    return ['dlsite.com', 'dlsite.jp', 'asmr-200.com'].some(domain => (
+    return ALLOWED_REMOTE_COVER_DOMAINS.some(domain => (
       hostname === domain || hostname.endsWith(`.${domain}`)
     ));
   } catch {

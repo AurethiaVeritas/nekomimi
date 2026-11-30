@@ -81,19 +81,6 @@
   }
 }
 
-.app-shell__header-meta {
-  display: none;
-  color: var(--color-text-muted);
-  align-items: center;
-  gap: var(--space-sm);
-}
-
-@media (min-width: 640px) {
-  .app-shell__header-meta {
-    display: inline-flex;
-  }
-}
-
 @media (min-width: 768px) {
   .app-shell {
     grid-template-columns: 220px minmax(0, 1fr);

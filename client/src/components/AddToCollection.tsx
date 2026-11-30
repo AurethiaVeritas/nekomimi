@@ -6,6 +6,8 @@ import { useI18n } from '../lib/i18n'
 import type { Collection } from '../types'
 import './AddToCollection.css'
 
+const SAVED_FEEDBACK_MS = 3500
+
 type AddToCollectionProps = {
   workId: number
 }
@@ -84,7 +86,7 @@ export default function AddToCollection({ workId }: AddToCollectionProps) {
       setCollections(previous => previous.map(item => item.id === collection.id ? updated : item))
       setSavedId(collection.id)
       if (savedTimerRef.current !== null) window.clearTimeout(savedTimerRef.current)
-      savedTimerRef.current = window.setTimeout(() => setSavedId(null), 3500)
+      savedTimerRef.current = window.setTimeout(() => setSavedId(null), SAVED_FEEDBACK_MS)
     } catch (err) {
       setError(getErrorMessage(err, 'Failed to update collections'))
     } finally {

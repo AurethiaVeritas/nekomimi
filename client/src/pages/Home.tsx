@@ -32,6 +32,10 @@ import { useI18n } from '../lib/i18n'
 const STATE_PREFIX = 'home:state:'
 const QUERY_STORAGE_KEY = 'home:lastQuery'
 const SEARCH_COMPACT_STORAGE_KEY = 'home:searchCompact'
+const NAV_ROW_OVERLAP_TOLERANCE_PX = 6
+const MOBILE_EXPAND_SCROLL_Y = 50
+const MOBILE_COMPACT_SCROLL_Y = 100
+const DESKTOP_COMPACT_SCROLL_Y = 8
 
 type Tag = { id?: number | string; name: string };
 type VoiceActor = { name: string };
@@ -69,18 +73,18 @@ function SearchBar({ query, setQuery }: { query: string; setQuery: Dispatch<SetS
         const stickyTop = Number.parseFloat(window.getComputedStyle(container).top) || 0
         const search = container.querySelector('.home-search-wrapper')?.getBoundingClientRect()
         const toggle = document.querySelector('.app-mobile-nav-toggle')?.getBoundingClientRect()
-        setSharesNavRow(Boolean(search && toggle && toggle.width > 0 && search.top < toggle.bottom + 6 && search.bottom > toggle.top))
+        setSharesNavRow(Boolean(search && toggle && toggle.width > 0 && search.top < toggle.bottom + NAV_ROW_OVERLAP_TOLERANCE_PX && search.bottom > toggle.top))
         if (!keepRestoredMode) {
-          if (scrollY < 50) {
+          if (scrollY < MOBILE_EXPAND_SCROLL_Y) {
             setIsCompact(false)
-          } else if (scrollY > 100 && scrollY >= lastScrollY && container.getBoundingClientRect().top <= stickyTop + 1) {
+          } else if (scrollY > MOBILE_COMPACT_SCROLL_Y && scrollY >= lastScrollY && container.getBoundingClientRect().top <= stickyTop + 1) {
             setIsCompact(true)
           }
         }
       } else {
         setSharesNavRow(false)
         // Keep the sticky slot stable so changing the bar never moves the results.
-        if (!keepRestoredMode) setIsCompact(scrollY > 8)
+        if (!keepRestoredMode) setIsCompact(scrollY > DESKTOP_COMPACT_SCROLL_Y)
       }
       lastScrollY = scrollY
     }

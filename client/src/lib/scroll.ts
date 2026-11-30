@@ -10,6 +10,7 @@ type AnchorPayload = {
 
 const keyFor = (k: string) => `scroll:${k}`
 const anchorKey = 'anchor:last'
+const MAX_ANCHOR_RESTORE_ATTEMPTS = 20
 
 const parseAnchorPayload = (raw: string | null): AnchorPayload | null => {
   if (!raw) return null
@@ -88,7 +89,7 @@ export function useScrollRestoration(key: string) {
             return
           }
           // Wait for content to render
-          if (attempt < 20) {
+          if (attempt < MAX_ANCHOR_RESTORE_ATTEMPTS) {
             frame = requestAnimationFrame(() => tryRestore(attempt + 1))
             return
           }

@@ -41,6 +41,31 @@ const appendAgeRatingFilter = (url: URL, ageRatings: AgeRating[] | undefined, ns
   }
 }
 
+const appendWorkFilterParams = (
+  url: URL,
+  { q, ageRatings, nsfw = 'all', circles = [], tags = [], vas = [] }: Pick<ListWorksOptions, 'q' | 'ageRatings' | 'nsfw' | 'circles' | 'tags' | 'vas'>,
+) => {
+  if (q) url.searchParams.set('q', q)
+  appendAgeRatingFilter(url, ageRatings, nsfw)
+  circles.filter(Boolean).forEach(c => {
+    url.searchParams.append('circle', c)
+  })
+  tags.filter(Boolean).forEach(t => {
+    url.searchParams.append('tag', t)
+  })
+  vas.filter(Boolean).forEach(v => {
+    url.searchParams.append('va', v)
+  })
+}
+
+async function uploadCoverFile<T>(endpoint: string, file: File | Blob): Promise<T> {
+  if (!file) throw new Error('No file')
+  const url = new URL(withBasePath(endpoint), window.location.origin)
+  const filename = file instanceof File && file.name ? file.name : 'cover.jpg'
+  url.searchParams.set('filename', filename)
+  return requestJson<T>(url, { method: 'POST', body: file })
+}
+
 const toCacheKey = (options: ListWorksOptions = {}) => {
   const {
     page = 1,
@@ -129,18 +154,8 @@ export async function listWorks(options: ListWorksOptions = {}): Promise<WorkLis
   const url = new URL(withBasePath('/api/works'), window.location.origin)
   url.searchParams.set('page', String(page))
   if (pageSize) url.searchParams.set('pageSize', String(pageSize))
-  if (q) url.searchParams.set('q', q)
-  appendAgeRatingFilter(url, ageRatings, nsfw)
+  appendWorkFilterParams(url, { q, ageRatings, nsfw, circles, tags, vas })
   if (sort) url.searchParams.set('sort', sort)
-  circles.filter(Boolean).forEach(c => {
-    url.searchParams.append('circle', c)
-  })
-  tags.filter(Boolean).forEach(t => {
-    url.searchParams.append('tag', t)
-  })
-  vas.filter(Boolean).forEach(v => {
-    url.searchParams.append('va', v)
-  })
   return _worksCache.load(cacheKey, () => requestJson<WorkListResponse>(url, { errorMessage: 'Failed to fetch works', cache: 'no-store' }), force)
 }
 
@@ -158,17 +173,7 @@ export async function listWorkFacets(options: ListWorkFacetsOptions = {}): Promi
   const cached = _workFacetsCache.get(cacheKey)
   if (!force && cached) return cached
   const url = new URL(withBasePath('/api/works/facets'), window.location.origin)
-  if (q) url.searchParams.set('q', q)
-  appendAgeRatingFilter(url, ageRatings, nsfw)
-  circles.filter(Boolean).forEach(c => {
-    url.searchParams.append('circle', c)
-  })
-  tags.filter(Boolean).forEach(t => {
-    url.searchParams.append('tag', t)
-  })
-  vas.filter(Boolean).forEach(v => {
-    url.searchParams.append('va', v)
-  })
+  appendWorkFilterParams(url, { q, ageRatings, nsfw, circles, tags, vas })
   return _workFacetsCache.load(cacheKey, () => requestJson<Facets>(url, { errorMessage: 'Failed to fetch work facets', cache: 'no-store' }), force)
 }
 
@@ -321,20 +326,12 @@ export async function getActiveScan(): Promise<{ jobId: string | null; status: s
 
 // Upload a temporary cover image; returns { path } to feed into importWork
 export async function uploadTempCover(file: File | Blob): Promise<{ path: string }> {
-  if (!file) throw new Error('No file')
-  const url = new URL(withBasePath('/api/cover/temp'), window.location.origin)
-  const filename = file instanceof File && file.name ? file.name : 'cover.jpg'
-  url.searchParams.set('filename', filename)
-  return requestJson<{ path: string }>(url, { method: 'POST', body: file })
+  return uploadCoverFile<{ path: string }>('/api/cover/temp', file)
 }
 
 // Upload and set the cover for an existing work; returns updated work
 export async function uploadWorkCover(id: number | string, file: File | Blob): Promise<Work> {
-  if (!file) throw new Error('No file')
-  const url = new URL(withBasePath(`/api/works/${id}/cover`), window.location.origin)
-  const filename = file instanceof File && file.name ? file.name : 'cover.jpg'
-  url.searchParams.set('filename', filename)
-  return requestJson<Work>(url, { method: 'POST', body: file })
+  return uploadCoverFile<Work>(`/api/works/${id}/cover`, file)
 }
 
 // Get recent server logs
