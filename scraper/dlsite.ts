@@ -233,10 +233,11 @@ const scrapeStaticWorkMetadataFromDLsite = async (
 
   // Title
   const ogTitle = root.querySelector('meta[property="og:title"]')?.getAttribute('content');
-  const fallbackTitle = root.querySelector(`a[href="${url}"] span`)?.textContent;
+  const fallbackTitle = root.querySelector('#work_name')?.textContent
+    || root.querySelector(`a[href="${url}"] span`)?.textContent;
   const title = ogTitle || fallbackTitle;
   if (title) {
-    work.title = title.replace(titlePattern, '');
+    work.title = title.replace(titlePattern, '').trim();
   }
   const coverUrl = collectImageCandidateFromHtml(root, data, url);
   if (coverUrl) {
@@ -244,7 +245,7 @@ const scrapeStaticWorkMetadataFromDLsite = async (
   }
 
   // Circle
-  const circleElement = root.querySelector('span.maker_name > a');
+  const circleElement = root.querySelector('span.maker_name > a, .c-productInfo__makerName');
   const circleUrl = circleElement?.getAttribute('href');
   const circleName = circleElement?.textContent;
   if (circleUrl && circleName) {
@@ -257,11 +258,12 @@ const scrapeStaticWorkMetadataFromDLsite = async (
     work.circle = {};
   }
 
-  // DLsite may omit tbody; node-html-parser does not insert it like a browser.
-  const rows = root.querySelectorAll('#work_outline > tr, #work_outline > tbody > tr');
+  // Support both the legacy table (with or without tbody) and the new
+  // server-rendered product info definition lists.
+  const rows = root.querySelectorAll('#work_outline > tr, #work_outline > tbody > tr, .c-productInfo__item');
   const getCell = (label: string) => rows
-    .find((row) => row.querySelector('th')?.textContent === label)
-    ?.querySelector('td');
+    .find((row) => row.querySelector('th, dt')?.textContent.trim() === label)
+    ?.querySelector('td, dd');
 
   const ratingText = (getCell(lang.ageRatings)?.textContent || '').trim();
   if (/R\s*-?18|18禁|成人向け/i.test(ratingText)) work.ageRating = 'r18';
@@ -270,9 +272,9 @@ const scrapeStaticWorkMetadataFromDLsite = async (
   if (work.ageRating) work.nsfw = work.ageRating === 'r18';
 
   // Release date (YYYY-MM-DD)
-  const releaseRaw = (getCell(lang.release)?.textContent || '').replace(/[^0-9]/ig, '');
-  work.release = (releaseRaw.length >= 8)
-    ? `${releaseRaw.slice(0, 4)}-${releaseRaw.slice(4, 6)}-${releaseRaw.slice(6, 8)}`
+  const releaseMatch = /(\d{4})\D+(\d{1,2})\D+(\d{1,2})/.exec(getCell(lang.release)?.textContent || '');
+  work.release = releaseMatch
+    ? `${releaseMatch[1]}-${releaseMatch[2].padStart(2, '0')}-${releaseMatch[3].padStart(2, '0')}`
     : '';
 
   // Series
@@ -287,7 +289,7 @@ const scrapeStaticWorkMetadataFromDLsite = async (
   }
 
   // Tags
-  getCell(lang.genre)?.querySelectorAll('div > a').forEach((el) => {
+  getCell(lang.genre)?.querySelectorAll('a').forEach((el) => {
     const tagUrl = el.getAttribute('href') || '';
     const tagName = el.textContent;
     const match = /genre\/(\d{3})/.exec(tagUrl);

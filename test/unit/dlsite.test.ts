@@ -50,6 +50,44 @@ describe('scrapeWorkMetadataFromDLsite', () => {
     dlsiteMocks.scrapeHvdb.mockReset();
   });
 
+  it.each(['2026年11月1日', '2026年1月11日', '2026年01月01日'])(
+    'extracts metadata from the redesigned product info layout (release: %s)', async (release) => {
+      // Reduced, anonymized markup from the redesigned RJ01734816 page.
+      dlsiteMocks.retryGet.mockImplementation(async (url: string) => ({
+        data: url.includes('/product/info/ajax') ? { RJ01734816: { review_count: '2' } } : `
+          <meta property="og:image" content="//img.dlsite.jp/RJ01734816_img_main.jpg" />
+          <h1 id="work_name"> Test &amp; work </h1>
+          <a href="/genre/999">Unrelated navigation tag</a>
+          <dl class="c-productInfo__gridContext">
+            <div class="c-productInfo__item c-productInfo__item--maker">
+              <dt class="c-productInfo__key">サークル名</dt>
+              <dd class="c-productInfo__value"><div class="c-productInfo__maker">
+                <a class="c-productInfo__makerName" href="/maniax/circle/profile/=/maker_id/RG01081733.html">Test Circle</a>
+              </div></dd>
+            </div>
+            <div class="c-productInfo__item"><dt> 販売日 </dt><dd><a>${release}</a></dd></div>
+            <div class="c-productInfo__item"><dt>シリーズ名</dt><dd><a href="/maniax/fsr/=/title_id/SRI0000063989/">Test Series</a></dd></div>
+            <div class="c-productInfo__item"><dt>声優</dt><dd><span><a href="/keyword_creater/test">Test VA</a></span></dd></div>
+            <div class="c-productInfo__item"><dt>年齢指定</dt><dd><span>R-15</span></dd></div>
+            <div class="c-productInfo__item"><dt>ジャンル</dt><dd><div><a href="/maniax/fsr/=/genre/497/from/work.genre/">ASMR</a></div></dd></div>
+          </dl>`,
+      }));
+
+      expect(await scrapeWorkMetadataFromDLsite(1734816, 'ja-jp')).toMatchObject({
+        title: 'Test & work',
+        circle: { id: 1081733, name: 'Test Circle' },
+        cover_url: 'https://img.dlsite.jp/RJ01734816_img_main.jpg',
+        release: release === '2026年11月1日' ? '2026-11-01' : release === '2026年1月11日' ? '2026-01-11' : '2026-01-01',
+        series: { id: 63989, name: 'Test Series' },
+        ageRating: 'r15', nsfw: false,
+        tags: [{ id: 497, name: 'ASMR' }],
+        vas: [{ name: 'Test VA' }],
+        review_count: 2,
+      });
+      expect(dlsiteMocks.scrapeHvdb).not.toHaveBeenCalled();
+    },
+  );
+
   it('does not repeat HVDB voice-actor hydration during a cover-only JSON fallback', async () => {
     dlsiteMocks.retryGet.mockImplementation(async (url: string) => {
       if (url.includes('/product/info/ajax')) return { data: {} };
