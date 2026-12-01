@@ -1,7 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 
-export type UiLocale = 'en' | 'ja'
+import zhHans from './zhHans'
+import zhHant from './zhHant'
+
+export type UiLocale = 'en' | 'ja' | 'zh-Hans' | 'zh-Hant'
 
 const STORAGE_KEY = 'nekomimi.uiLanguage'
 
@@ -216,6 +219,8 @@ const ja: Record<string, string> = {
   'Interface language for this device.': 'このデバイスで使用するインターフェース言語。',
   'English': 'English',
   'Japanese': '日本語',
+  'Simplified Chinese': '简体中文',
+  'Traditional Chinese': '繁體中文',
   'Switch the interface theme without affecting other browsers.': '他のブラウザーに影響を与えずにテーマを切り替えます。',
   'System': 'システム',
   'Light': 'ライト',
@@ -336,6 +341,13 @@ const ja: Record<string, string> = {
   'Image zoom controls': '画像のズーム操作',
 }
 
+const translations: Record<UiLocale, Record<string, string>> = {
+  en: { 'Simplified Chinese': '简体中文', 'Traditional Chinese': '繁體中文' },
+  ja,
+  'zh-Hans': zhHans,
+  'zh-Hant': zhHant,
+}
+
 type I18nContextValue = {
   locale: UiLocale
   setLocale: (locale: UiLocale) => void
@@ -346,7 +358,8 @@ const I18nContext = createContext<I18nContextValue | null>(null)
 
 function readLocale(): UiLocale {
   try {
-    return localStorage.getItem(STORAGE_KEY) === 'ja' ? 'ja' : 'en'
+    const saved = localStorage.getItem(STORAGE_KEY)
+    return saved === 'ja' || saved === 'zh-Hans' || saved === 'zh-Hant' ? saved : 'en'
   } catch {
     return 'en'
   }
@@ -360,13 +373,13 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   }, [])
 
   useEffect(() => {
-    document.documentElement.lang = locale === 'ja' ? 'ja' : 'en'
+    document.documentElement.lang = locale
   }, [locale])
 
   const value = useMemo<I18nContextValue>(() => ({
     locale,
     setLocale,
-    t: (key: string) => locale === 'ja' ? (ja[key] || key) : key,
+    t: (key: string) => translations[locale][key] || key,
   }), [locale, setLocale])
 
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>

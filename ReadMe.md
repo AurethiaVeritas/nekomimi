@@ -1,3 +1,5 @@
+[English](ReadMe.md) | [日本語](docs/README.ja.md) | [简体中文](docs/README.zh-Hans.md) | [繁體中文](docs/README.zh-Hant.md)
+
 # Nekomimi
 
 A self-hosted ASMR library and browser-based audio player. Keep your audio on your own server, browse your collection, and listen from desktop or mobile.
@@ -13,6 +15,7 @@ A self-hosted ASMR library and browser-based audio player. Keep your audio on yo
 - Listen with an integrated audio player and playback queue.
 - Choose which age ratings appear using independent SFW, R-15, and R-18 filters.
 - Keep your library private with cookie-based login and a local SQLite database.
+- Use the interface in English, Japanese, Simplified Chinese, or Traditional Chinese; choose a language for this device in **Settings → Client → Language**.
 
 ## More screenshots
 
@@ -58,8 +61,8 @@ docker logs nekomimi
 
 Select **Initialize admin**, verify the token, and create an account with a password of at least 12 characters.
 
-1. Open **Settings → Library Paths** and add `/library` (the path inside the container).
-2. Run **Scan Library**, or use **Add Work** to import a work manually.
+1. Open **Settings → Server → Scan paths**, add `/library` (the path inside the container), and save.
+2. Run **Manual scans → Scan new files**, or use **Add Work** to import a work manually.
 3. Browse **Home**, search your collection, and open a work to play its audio.
 
 Your database, settings, and accounts persist in `data/`; managed artwork persists in `cover/`. Back up both directories. Audio stays in your mounted library.
@@ -85,7 +88,7 @@ npm run build
 npm start
 ```
 
-Open **http://localhost:3000** and use the account setup token printed in the server terminal to initialize your admin account. For source deployments, configure the media directory's absolute host path in **Settings → Library Paths**.
+Open **http://localhost:3000** and use the account setup token printed in the server terminal to initialize your admin account. For source deployments, configure the media directory's absolute host path in **Settings → Server → Scan paths**.
 
 ## Development
 

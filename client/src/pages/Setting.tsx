@@ -11,7 +11,7 @@ import Toggle from '../components/ui/Toggle'
 import Segmented from '../components/ui/Segmented'
 import { LogDetails } from '../components/LogDetails'
 import { applyTheme, getSavedThemePref } from '../theme'
-import { useI18n } from '../lib/i18n'
+import { useI18n, type UiLocale } from '../lib/i18n'
 import type { LogEntry, LogLevel, ProxyCheckResult, Settings as SettingsType } from '../types'
 import './Setting.css'
 
@@ -66,7 +66,18 @@ const resolveScanMode = (value: unknown, fallback: ScanStatusMode): ScanStatusMo
   return fallback;
 }
 
-const getScanStartMessage = (mode: ScanStatusMode, total: number | undefined, locale: 'en' | 'ja') => {
+const getScanStartMessage = (mode: ScanStatusMode, total: number | undefined, locale: UiLocale) => {
+  if (locale === 'zh-Hans' || locale === 'zh-Hant') {
+    const traditional = locale === 'zh-Hant'
+    if (typeof total === 'number') {
+      if (mode === 'alignment') return traditional ? `正在處理 ${total} 個項目…` : `正在处理 ${total} 个项目…`
+      if (mode === 'metadata-only') return traditional ? `正在重新擷取 ${total} 個項目的中繼資料…` : `正在重新抓取 ${total} 个项目的元数据…`
+      return traditional ? `正在掃描 ${total} 個項目…` : `正在扫描 ${total} 个项目…`
+    }
+    if (mode === 'alignment') return traditional ? '已開始路徑校正掃描' : '已开始路径校准扫描'
+    if (mode === 'metadata-only') return traditional ? '已開始重新擷取中繼資料' : '已开始重新抓取元数据'
+    return traditional ? '已開始掃描' : '已开始扫描'
+  }
   if (locale === 'ja') {
     if (typeof total === 'number') {
       if (mode === 'alignment') return `${total}件を処理中…`
@@ -87,7 +98,21 @@ const getScanStartMessage = (mode: ScanStatusMode, total: number | undefined, lo
   return 'Scan started'
 }
 
-const getScanProgressMessage = (mode: ScanStatusMode, data: Record<string, unknown>, imported: number, locale: 'en' | 'ja') => {
+const getScanProgressMessage = (mode: ScanStatusMode, data: Record<string, unknown>, imported: number, locale: UiLocale) => {
+  if (locale === 'zh-Hans' || locale === 'zh-Hant') {
+    const traditional = locale === 'zh-Hant'
+    if (typeof data.retryTotal === 'number' && typeof data.retryIndex === 'number') {
+      return `${traditional ? '重試' : '重试'} ${data.retried || ''}：${data.retryIndex}/${data.retryTotal}`
+    }
+    if (typeof data.index === 'number' && typeof data.total === 'number') {
+      if (mode === 'alignment') return traditional ? `正在處理 ${data.index}/${data.total}` : `正在处理 ${data.index}/${data.total}`
+      if (mode === 'metadata-only') return traditional ? `已更新中繼資料 ${data.index}/${data.total}` : `已更新元数据 ${data.index}/${data.total}`
+      return traditional ? `已匯入 ${data.index}/${data.total}` : `已导入 ${data.index}/${data.total}`
+    }
+    if (mode === 'alignment') return traditional ? '正在處理…' : '正在处理…'
+    if (mode === 'metadata-only') return traditional ? `已更新中繼資料 ${imported}` : `已更新元数据 ${imported}`
+    return traditional ? `已匯入 ${imported}` : `已导入 ${imported}`
+  }
   if (locale === 'ja') {
     if (typeof data.retryTotal === 'number' && typeof data.retryIndex === 'number') {
       return `再試行 ${data.retried || ''}：${data.retryIndex}/${data.retryTotal}`
@@ -114,7 +139,13 @@ const getScanProgressMessage = (mode: ScanStatusMode, data: Record<string, unkno
   return `Imported ${imported}`
 }
 
-const getScanDoneMessage = (mode: ScanStatusMode, locale: 'en' | 'ja') => {
+const getScanDoneMessage = (mode: ScanStatusMode, locale: UiLocale) => {
+  if (locale === 'zh-Hans' || locale === 'zh-Hant') {
+    const traditional = locale === 'zh-Hant'
+    if (mode === 'alignment') return traditional ? '路徑校正掃描已完成 — 請查看伺服器記錄摘要' : '路径校准扫描已完成 — 请查看服务器日志摘要'
+    if (mode === 'metadata-only') return traditional ? '中繼資料重新擷取已完成 — 請查看伺服器記錄摘要' : '元数据重新抓取已完成 — 请查看服务器日志摘要'
+    return traditional ? '掃描已完成 — 請查看伺服器記錄摘要' : '扫描已完成 — 请查看服务器日志摘要'
+  }
   if (locale === 'ja') {
     if (mode === 'alignment') return 'パス整合スキャンが完了しました — 詳細はサーバーログを確認してください'
     if (mode === 'metadata-only') return 'メタデータの再取得が完了しました — 詳細はサーバーログを確認してください'
@@ -261,7 +292,7 @@ export default function Settings() {
       try {
         const d = JSON.parse(ev.data)
         currentMode = resolveScanMode(d.mode, currentMode)
-        setScanMsg(locale === 'ja' ? `再試行 ${d.attempt}：保留 ${d.pending}` : `Retry ${d.attempt}: pending ${d.pending}`)
+        setScanMsg(locale === 'zh-Hans' ? `重试 ${d.attempt}：待处理 ${d.pending}` : locale === 'zh-Hant' ? `重試 ${d.attempt}：待處理 ${d.pending}` : locale === 'ja' ? `再試行 ${d.attempt}：保留 ${d.pending}` : `Retry ${d.attempt}: pending ${d.pending}`)
       } catch { }
     })
     es.addEventListener('scan_error', (ev) => {
@@ -485,7 +516,7 @@ export default function Settings() {
                   />
                 </div>
               </fieldset>
-              <fieldset className="settings-fieldset">
+              <fieldset className="settings-fieldset settings-language">
                 <legend className="settings-legend">{t('Language')}</legend>
                 <p className="settings-note">{t('Interface language for this device.')}</p>
                 <div className="settings-choice-row">
@@ -495,6 +526,8 @@ export default function Settings() {
                     options={[
                       { value: 'en', label: t('English') },
                       { value: 'ja', label: t('Japanese') },
+                      { value: 'zh-Hans', label: t('Simplified Chinese') },
+                      { value: 'zh-Hant', label: t('Traditional Chinese') },
                     ]}
                   />
                 </div>
@@ -590,7 +623,7 @@ export default function Settings() {
                         : (proxyCheck.dlsite.error || t('Not reachable'))}
                     </span>
                   </div>
-                  <span className="settings-note">{t('Checked')} {new Date(proxyCheck.checkedAt).toLocaleString(locale === 'ja' ? 'ja-JP' : undefined)}</span>
+                  <span className="settings-note">{t('Checked')} {new Date(proxyCheck.checkedAt).toLocaleString(locale === 'en' ? undefined : locale)}</span>
                 </div>
               )}
             </fieldset>
@@ -676,7 +709,7 @@ export default function Settings() {
             <div className="settings-inline">
               {scanning && <span className="settings-status">{t('A scan is currently running. Please wait…')}</span>}
               {scanMsg && !scanning && <span className="settings-status">{scanMsg}</span>}
-              <span className="settings-status">{lastScanAt ? `${t('Last scan')}: ${new Date(lastScanAt).toLocaleString(locale === 'ja' ? 'ja-JP' : undefined)}` : t('No scans yet')}</span>
+              <span className="settings-status">{lastScanAt ? `${t('Last scan')}: ${new Date(lastScanAt).toLocaleString(locale === 'en' ? undefined : locale)}` : t('No scans yet')}</span>
               {err && <span className="settings-status settings-status--error">{err}</span>}
             </div>
           </section>

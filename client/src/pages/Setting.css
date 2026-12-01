@@ -527,3 +527,11 @@
 .light .terminal-empty {
   color: #666;
 }
+
+.settings-language .seg {
+  flex-wrap: wrap;
+}
+
+.settings-language .seg__btn {
+  white-space: nowrap;
+}
