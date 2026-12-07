@@ -78,6 +78,16 @@ const getScanStartMessage = (mode: ScanStatusMode, total: number | undefined, lo
     if (mode === 'metadata-only') return traditional ? '已開始重新擷取中繼資料' : '已开始重新抓取元数据'
     return traditional ? '已開始掃描' : '已开始扫描'
   }
+  if (locale === 'ko') {
+    if (typeof total === 'number') {
+      if (mode === 'alignment') return `${total}개 항목 처리 중…`
+      if (mode === 'metadata-only') return `${total}개 항목의 메타데이터 다시 수집 중…`
+      return `${total}개 항목 스캔 중…`
+    }
+    if (mode === 'alignment') return '파일 경로 정렬 스캔을 시작했습니다'
+    if (mode === 'metadata-only') return '메타데이터 다시 수집을 시작했습니다'
+    return '스캔을 시작했습니다'
+  }
   if (locale === 'ja') {
     if (typeof total === 'number') {
       if (mode === 'alignment') return `${total}件を処理中…`
@@ -113,6 +123,19 @@ const getScanProgressMessage = (mode: ScanStatusMode, data: Record<string, unkno
     if (mode === 'metadata-only') return traditional ? `已更新中繼資料 ${imported}` : `已更新元数据 ${imported}`
     return traditional ? `已匯入 ${imported}` : `已导入 ${imported}`
   }
+  if (locale === 'ko') {
+    if (typeof data.retryTotal === 'number' && typeof data.retryIndex === 'number') {
+      return `다시 시도 ${data.retried || ''}: ${data.retryIndex}/${data.retryTotal}`
+    }
+    if (typeof data.index === 'number' && typeof data.total === 'number') {
+      if (mode === 'alignment') return `처리 중 ${data.index}/${data.total}`
+      if (mode === 'metadata-only') return `메타데이터 업데이트됨 ${data.index}/${data.total}`
+      return `가져옴 ${data.index}/${data.total}`
+    }
+    if (mode === 'alignment') return '처리 중…'
+    if (mode === 'metadata-only') return `메타데이터 업데이트됨 ${imported}`
+    return `가져옴 ${imported}`
+  }
   if (locale === 'ja') {
     if (typeof data.retryTotal === 'number' && typeof data.retryIndex === 'number') {
       return `再試行 ${data.retried || ''}：${data.retryIndex}/${data.retryTotal}`
@@ -145,6 +168,11 @@ const getScanDoneMessage = (mode: ScanStatusMode, locale: UiLocale) => {
     if (mode === 'alignment') return traditional ? '路徑校正掃描已完成 — 請查看伺服器記錄摘要' : '路径校准扫描已完成 — 请查看服务器日志摘要'
     if (mode === 'metadata-only') return traditional ? '中繼資料重新擷取已完成 — 請查看伺服器記錄摘要' : '元数据重新抓取已完成 — 请查看服务器日志摘要'
     return traditional ? '掃描已完成 — 請查看伺服器記錄摘要' : '扫描已完成 — 请查看服务器日志摘要'
+  }
+  if (locale === 'ko') {
+    if (mode === 'alignment') return '파일 경로 정렬 스캔 완료 — 서버 로그에서 요약을 확인하세요'
+    if (mode === 'metadata-only') return '메타데이터 다시 수집 완료 — 서버 로그에서 요약을 확인하세요'
+    return '스캔 완료 — 서버 로그에서 요약을 확인하세요'
   }
   if (locale === 'ja') {
     if (mode === 'alignment') return 'パス整合スキャンが完了しました — 詳細はサーバーログを確認してください'
@@ -292,7 +320,7 @@ export default function Settings() {
       try {
         const d = JSON.parse(ev.data)
         currentMode = resolveScanMode(d.mode, currentMode)
-        setScanMsg(locale === 'zh-Hans' ? `重试 ${d.attempt}：待处理 ${d.pending}` : locale === 'zh-Hant' ? `重試 ${d.attempt}：待處理 ${d.pending}` : locale === 'ja' ? `再試行 ${d.attempt}：保留 ${d.pending}` : `Retry ${d.attempt}: pending ${d.pending}`)
+        setScanMsg(locale === 'zh-Hans' ? `重试 ${d.attempt}：待处理 ${d.pending}` : locale === 'zh-Hant' ? `重試 ${d.attempt}：待處理 ${d.pending}` : locale === 'ko' ? `다시 시도 ${d.attempt}: 대기 중 ${d.pending}` : locale === 'ja' ? `再試行 ${d.attempt}：保留 ${d.pending}` : `Retry ${d.attempt}: pending ${d.pending}`)
       } catch { }
     })
     es.addEventListener('scan_error', (ev) => {
@@ -526,6 +554,7 @@ export default function Settings() {
                     options={[
                       { value: 'en', label: t('English') },
                       { value: 'ja', label: t('Japanese') },
+                      { value: 'ko', label: t('Korean') },
                       { value: 'zh-Hans', label: t('Simplified Chinese') },
                       { value: 'zh-Hant', label: t('Traditional Chinese') },
                     ]}

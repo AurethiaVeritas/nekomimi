@@ -206,6 +206,7 @@ const zhHant: Record<string, string> = {
   "Interface language for this device.": "此裝置的介面語言。",
   "English": "English",
   "Japanese": "日本語",
+  "Korean": "한국어",
   "Switch the interface theme without affecting other browsers.": "切換介面佈景主題，不影響其他瀏覽器。",
   "System": "跟隨系統",
   "Light": "淺色",

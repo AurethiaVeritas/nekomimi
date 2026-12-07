@@ -1,4 +1,4 @@
-[English](ReadMe.md) | [日本語](docs/README.ja.md) | [简体中文](docs/README.zh-Hans.md) | [繁體中文](docs/README.zh-Hant.md)
+[English](ReadMe.md) | [日本語](docs/README.ja.md) | [한국어](docs/README.ko.md) | [简体中文](docs/README.zh-Hans.md) | [繁體中文](docs/README.zh-Hant.md)
 
 # Nekomimi
 
@@ -15,7 +15,7 @@ A self-hosted ASMR library and browser-based audio player. Keep your audio on yo
 - Listen with an integrated audio player and playback queue.
 - Choose which age ratings appear using independent SFW, R-15, and R-18 filters.
 - Keep your library private with cookie-based login and a local SQLite database.
-- Use the interface in English, Japanese, Simplified Chinese, or Traditional Chinese; choose a language for this device in **Settings → Client → Language**.
+- Use the interface in English, Japanese, Korean, Simplified Chinese, or Traditional Chinese; choose a language for this device in **Settings → Client → Language**.
 
 ## More screenshots
 

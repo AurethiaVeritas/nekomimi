@@ -206,6 +206,7 @@ const zhHans: Record<string, string> = {
   "Interface language for this device.": "此设备的界面语言。",
   "English": "English",
   "Japanese": "日本語",
+  "Korean": "한국어",
   "Switch the interface theme without affecting other browsers.": "切换界面主题，不影响其他浏览器。",
   "System": "跟随系统",
   "Light": "浅色",

@@ -1,4 +1,4 @@
-[English](../ReadMe.md) | [日本語](README.ja.md) | [简体中文](README.zh-Hans.md) | [繁體中文](README.zh-Hant.md)
+[English](../ReadMe.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | [简体中文](README.zh-Hans.md) | [繁體中文](README.zh-Hant.md)
 
 # Nekomimi
 
@@ -15,7 +15,7 @@
 - 使用内置音频播放器和播放队列收听。
 - 通过独立的 SFW、R-15 和 R-18 筛选条件选择显示的年龄分级。
 - 使用 Cookie 登录和本地 SQLite 数据库，保持媒体库私密。
-- 界面支持英语、日语、简体中文和繁体中文，可在「设置 → 客户端 → 语言」中为当前设备切换。
+- 界面支持英语、日语、韩语、简体中文和繁体中文，可在「设置 → 客户端 → 语言」中为当前设备切换。
 
 ## 更多截图
 
