@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react'
 import useMediaQuery from '../../lib/useMediaQuery'
 import { constrainWindow, initialWindow, moveWindow, resizeWindow } from './windowGeometry'
@@ -12,28 +12,32 @@ const viewport = () => ({ w: window.innerWidth, h: window.innerHeight })
 
 export default function useModalWindow(open: boolean, maxWidth: number, fitContent: boolean) {
   const isMobile = useMediaQuery('(max-width: 640px)')
-  const [rect, setRect] = useState<WindowRect>({ x: 0, y: 0, w: 0, h: 0 })
+  const [bounds, setBounds] = useState(viewport)
+  // A temporary viewport constraint should not overwrite the user's desktop size.
+  const [preferred, setPreferred] = useState<WindowRect | null>(null)
+  const rect = preferred ? constrainWindow(preferred, bounds, maxWidth) : initialWindow(bounds, maxWidth)
   const gesture = useRef<Gesture | null>(null)
   const [active, setActive] = useState<'move' | ResizeCorner | null>(null)
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!open) return
-    setRect(initialWindow(viewport(), maxWidth))
-    const onResize = () => {
-      gesture.current = null
-      setActive(null)
-      setRect(previous => constrainWindow(previous, viewport(), maxWidth))
-    }
-    window.addEventListener('resize', onResize)
-    return () => window.removeEventListener('resize', onResize)
+    setBounds(viewport())
+    setPreferred(null)
   }, [open, maxWidth])
 
   useEffect(() => {
-    if (!open || isMobile || fitContent) {
+    if (!open) return
+    const onResize = () => {
       gesture.current = null
       setActive(null)
-      return
+      setBounds(viewport())
     }
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [open])
+
+  useEffect(() => {
+    if (!open || isMobile || fitContent) return
     const stop = () => { gesture.current = null; setActive(null) }
     const onMove = (event: PointerEvent) => {
       const start = gesture.current
@@ -41,7 +45,7 @@ export default function useModalWindow(open: boolean, maxWidth: number, fitConte
       event.preventDefault()
       const dx = event.clientX - start.x
       const dy = event.clientY - start.y
-      setRect(start.corner
+      setPreferred(start.corner
         ? resizeWindow(start.rect, start.corner, dx, dy, viewport(), maxWidth)
         : moveWindow(start.rect, dx, dy, viewport()))
     }
@@ -72,7 +76,7 @@ export default function useModalWindow(open: boolean, maxWidth: number, fitConte
   }
 
   const resizeWithKeyboard = (event: ReactKeyboardEvent<HTMLButtonElement>, corner: ResizeCorner) => {
-    if (!open || isMobile || fitContent) return
+    if (gesture.current || event.altKey || event.metaKey || event.ctrlKey) return
     const step = event.shiftKey ? KEYBOARD_RESIZE_LARGE_STEP_PX : KEYBOARD_RESIZE_STEP_PX
     const delta: Record<string, [number, number]> = {
       ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step],
@@ -81,7 +85,7 @@ export default function useModalWindow(open: boolean, maxWidth: number, fitConte
     if (!change) return
     event.preventDefault()
     event.stopPropagation()
-    setRect(previous => resizeWindow(previous, corner, ...change, viewport(), maxWidth))
+    setPreferred(resizeWindow(rect, corner, ...change, bounds, maxWidth))
   }
 
   return { rect, isMobile, active, beginGesture, resizeWithKeyboard }

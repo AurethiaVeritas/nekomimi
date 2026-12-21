@@ -444,12 +444,16 @@
 	padding: 4px;
 	border: 1px solid transparent;
 	border-radius: 12px;
-	transition:
-		background 160ms,
-		opacity 160ms;
 }
-.playerbar__queue-list:not(.is-reordering) .queue-item:hover {
+/* Slots are reused on drop. Fade highlights in only, so the previous
+   slot never fades out the moved track's background or shadow. */
+.playerbar__queue-list:not(.is-reordering, [data-suppress-hover]) .queue-item:hover {
 	background: var(--color-border);
+	transition: background 160ms;
+}
+[data-suppress-hover] .queue-item .player-control:hover {
+	background: transparent;
+	transition: none;
 }
 .queue-item--active {
 	background: color-mix(in srgb, var(--color-accent) 10%, transparent);
@@ -460,27 +464,26 @@
 	cursor: grab;
 	touch-action: none;
 	width: 32px;
+	transition: transform 160ms;
+}
+.playerbar__queue-list.is-reordering {
+	user-select: none;
+	overflow-anchor: none;
+}
+.is-reordering .queue-item:not(.is-dragging) {
+	transition: transform 190ms cubic-bezier(.2, .8, .2, 1);
 }
 .queue-item.is-dragging {
-	border-color: var(--color-accent);
-}
-.queue-item.is-drop-target {
 	position: relative;
+	z-index: 1;
+	background: color-mix(in srgb, var(--color-accent) 12%, var(--color-bg));
+	border-color: var(--color-accent);
+	box-shadow: 0 5px 14px rgb(0 0 0 / 18%);
+	transition: background 160ms, box-shadow 160ms;
 }
-.queue-item.is-drop-target::before {
-	content: "";
-	position: absolute;
-	top: -2px;
-	left: 12px;
-	right: 12px;
-	height: 3px;
-	border-radius: 3px;
-	background: var(--color-accent);
-	pointer-events: none;
-}
-.queue-item.is-drop-after::before {
-	top: auto;
-	bottom: -2px;
+.queue-item.is-dragging .queue-item__grip {
+	color: var(--color-accent);
+	cursor: grabbing;
 }
 .queue-item__index {
 	width: 22px;

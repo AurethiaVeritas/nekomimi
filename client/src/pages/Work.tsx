@@ -83,7 +83,7 @@ export default function Work() {
             <div className="work-hero__metadata">
               {work.circle?.name && (
                 <div className="work-hero__meta-item">
-                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                  <svg width="16" height="16" viewBox="1.25 0 16 16" fill="none">
                     <path d="M2 13V6L8 2.5L14 6V13H10V9H6V13H2Z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round"/>
                   </svg>
                   <span className="work-hero__meta-label">{t('Circle:')}</span>
@@ -93,7 +93,7 @@ export default function Work() {
 
               {(vas.length > 0) && (
                 <div className="work-hero__meta-item">
-                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                  <svg width="16" height="16" viewBox="3.25 0 16 16" fill="none">
                     <path d="M8 1.5V9M8 9C6.75 9 5.5 7.75 5.5 6.5V3.5C5.5 2.25 6.75 1.5 8 1.5C9.25 1.5 10.5 2.25 10.5 3.5V6.5C10.5 7.75 9.25 9 8 9Z" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
                     <path d="M4 6.5C4 9.25 5.75 11 8 11C10.25 11 12 9.25 12 6.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
                     <path d="M8 11V14.5M5 14.5H11" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
@@ -112,7 +112,7 @@ export default function Work() {
 
               {rjDigits && (
                 <div className="work-hero__meta-item">
-                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                  <svg width="16" height="16" viewBox="1 0 16 16" fill="none">
                     <rect x="1.75" y="2.25" width="12.5" height="11.5" rx="2.25" stroke="currentColor" strokeWidth="1.5"/>
                     <path d="M5.25 5.75H10.75" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
                     <path d="M5.25 10.25H8.75" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
@@ -145,7 +145,7 @@ export default function Work() {
 
               {work.release && (
                 <div className="work-hero__meta-item">
-                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                  <svg width="16" height="16" viewBox="1.25 0 16 16" fill="none">
                     <rect x="2" y="3.5" width="12" height="10.5" rx="1.5" stroke="currentColor" strokeWidth="1.5"/>
                     <path d="M2 7H14" stroke="currentColor" strokeWidth="1.5"/>
                     <path d="M5.5 1.5V4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
@@ -161,15 +161,15 @@ export default function Work() {
                   {ageRatingLabel(getAgeRating(work))}
                 </span>
               </div>
+
+              {(tags.length > 0) && (
+                <div className="work-hero__tags">
+                  {tags.map(t => (
+                    <Link key={t.name} className="work-hero__tag" to={`/search?tag=${encodeURIComponent(t.name)}`}>{t.name}</Link>
+                  ))}
+                </div>
+              )}
             </div>
-            
-            {(tags.length > 0) && (
-              <div className="work-hero__tags">
-                {tags.map(t => (
-                  <Link key={t.name} className="work-hero__tag" to={`/search?tag=${encodeURIComponent(t.name)}`}>{t.name}</Link>
-                ))}
-              </div>
-            )}
           </div>
         </div>
       </div>

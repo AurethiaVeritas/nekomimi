@@ -49,6 +49,13 @@ describe('media viewer window geometry', () => {
     expect(resizeWindow(constrained, 'se', -10000, -10000, smaller, 896)).toEqual({ x: 25, y: 30, w: 320, h: 240 })
   })
 
+  it('restores minimum dimensions when the viewport has room again', () => {
+    const tiny = constrainWindow(rect, { w: 280, h: 180 }, 896)
+    const restored = constrainWindow(tiny, viewport, 896)
+    expect(restored).toMatchObject({ w: 320, h: 240 })
+    expect(resizeWindow(restored, 'nw', 0, 0, viewport, 896)).toEqual(restored)
+  })
+
   it('fits even when a short viewport cannot accommodate the minimum dimensions', () => {
     const small = { w: 280, h: 180 }
     const initial = initialWindow(small, 896)

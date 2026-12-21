@@ -7,45 +7,26 @@
   height: 100%;
   min-height: 0;
   /* Keep corner controls on the window surface, clear of video/PDF controls. */
-  padding-bottom: 2rem;
-}
-
-.media-viewer-content .viewer-frame,
-.media-viewer-content .doc-viewer,
-.media-viewer-content .pdf-frame {
-  min-height: 0;
-}
-
-.media-viewer-content .media-frame {
-  height: 100%;
-}
-
-.media-viewer-content .video-frame {
-  max-height: 100%;
-}
-
-.media-viewer-content .text-viewer {
-  height: 100%;
-  min-height: 0;
-  padding: var(--space-md);
-}
-
-.media-viewer-content .text-viewer-pre {
-  flex: 1;
-  min-height: 0;
-  max-height: none;
-  margin: 0;
+  padding-bottom: var(--space-xl);
 }
 
 .viewer-frame {
   position: relative;
   width: 100%;
   height: 100%;
-  min-height: 400px;
+  touch-action: none;
   overflow: hidden;
   background: linear-gradient(135deg, #0a0f1a 0%, #0f172a 100%);
   border-radius: var(--radius-lg);
   border: 1px solid var(--color-border);
+}
+
+.viewer-frame > img {
+  display: block;
+  max-width: none;
+  max-height: none;
+  transform-origin: 0 0;
+  will-change: transform;
 }
 
 .light .viewer-frame {
@@ -76,6 +57,7 @@
 
 /* Video Viewer */
 .media-frame {
+  height: 100%;
   width: 100%;
   background: linear-gradient(135deg, #0a0f1a 0%, #0f172a 100%);
   border: 1px solid var(--color-border);
@@ -92,18 +74,10 @@
   box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
 }
 
-.media-frame img,
-.media-frame video {
+.video-frame {
   width: 100%;
   height: 100%;
   object-fit: contain;
-  background: #000;
-}
-
-.video-frame {
-  width: 100%;
-  max-height: 70vh;
-  max-height: 70dvh;
   background: #000;
   border-radius: var(--radius-lg);
 }
@@ -111,7 +85,7 @@
 /* PDF Viewer */
 .doc-viewer {
   height: 100%;
-  min-height: 600px;
+  min-height: 0;
   width: 100%;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
@@ -131,14 +105,15 @@
   width: 100%;
   height: 100%;
   flex: 1;
-  min-height: 600px;
+  min-height: 0;
   border: none;
   background: transparent;
 }
 
 /* Text Viewer */
 .text-viewer {
-  position: relative;
+  height: 100%;
+  padding: var(--space-md);
   display: flex;
   flex-direction: column;
   gap: var(--space-md);
@@ -174,9 +149,10 @@
   white-space: pre-wrap;
   overflow: auto;
   font-family: 'Monaco', 'Menlo', 'Consolas', 'Courier New', monospace;
-  line-height: 1.6;
-  max-height: 70vh;
-  max-height: 70dvh;
+  line-height: 1.5;
+  flex: 1;
+  min-height: 0;
+  margin: 0;
 }
 
 .light .text-viewer-pre {

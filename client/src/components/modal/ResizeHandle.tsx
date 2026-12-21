@@ -27,8 +27,8 @@ export default function ResizeHandle({ corner, active, onPointerDown, onKeyDown 
       onPointerDown={event => onPointerDown(event, corner)}
       onKeyDown={event => onKeyDown(event, corner)}
     >
-      <svg className="modal-resizer__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true" style={{ transform: `rotate(${rotation[corner]}deg)` }}>
-        <path d="M6 18 18 6M11 18 18 11M16 18 18 16" />
+      <svg className="modal-resizer__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true" style={{ transform: `rotate(${rotation[corner]}deg)` }}>
+        <path d="M13 19 A10 10 0 0 0 19 13" />
       </svg>
     </button>
   )

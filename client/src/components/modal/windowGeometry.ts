@@ -10,14 +10,23 @@ export type Viewport = { w: number; h: number }
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
 
+function constrainSize(rect: Viewport, viewport: Viewport, maxWidth: number) {
+  const w = clamp(rect.w, MIN_WINDOW_WIDTH_PX, Math.min(maxWidth, viewport.w * MAX_VIEWPORT_WIDTH_RATIO))
+  const h = clamp(rect.h, MIN_WINDOW_HEIGHT_PX, viewport.h * MAX_VIEWPORT_HEIGHT_RATIO)
+  return { w, h }
+}
+
 export function constrainWindow(rect: WindowRect, viewport: Viewport, maxWidth: number): WindowRect {
-  const w = Math.min(rect.w, maxWidth, viewport.w * MAX_VIEWPORT_WIDTH_RATIO)
-  const h = Math.min(rect.h, viewport.h * MAX_VIEWPORT_HEIGHT_RATIO)
+  const { w, h } = constrainSize(rect, viewport, maxWidth)
   return { w, h, x: clamp(rect.x, 0, viewport.w - w), y: clamp(rect.y, 0, viewport.h - h) }
 }
 
 export function initialWindow(viewport: Viewport, maxWidth: number): WindowRect {
-  const rect = constrainWindow({ x: 0, y: 0, w: Math.max(MIN_WINDOW_WIDTH_PX, Math.floor(viewport.w * INITIAL_VIEWPORT_RATIO)), h: Math.max(MIN_WINDOW_HEIGHT_PX, Math.floor(viewport.h * INITIAL_VIEWPORT_RATIO)) }, viewport, maxWidth)
+  const rect = constrainWindow({
+    x: 0, y: 0,
+    w: Math.floor(viewport.w * INITIAL_VIEWPORT_RATIO),
+    h: Math.floor(viewport.h * INITIAL_VIEWPORT_RATIO),
+  }, viewport, maxWidth)
   return { ...rect, x: Math.floor((viewport.w - rect.w) / 2), y: Math.floor((viewport.h - rect.h) / 2) }
 }
 
@@ -31,9 +40,15 @@ export function resizeWindow(rect: WindowRect, corner: ResizeCorner, dx: number,
   // Keep the opposite corner fixed, including when a viewport or size limit is reached.
   const availableW = west ? rect.x + rect.w : viewport.w - rect.x
   const availableH = north ? rect.y + rect.h : viewport.h - rect.y
-  const maxW = Math.min(maxWidth, viewport.w * MAX_VIEWPORT_WIDTH_RATIO, availableW)
-  const maxH = Math.min(viewport.h * MAX_VIEWPORT_HEIGHT_RATIO, availableH)
-  const w = clamp(rect.w + (west ? -dx : dx), Math.min(MIN_WINDOW_WIDTH_PX, maxW), maxW)
-  const h = clamp(rect.h + (north ? -dy : dy), Math.min(MIN_WINDOW_HEIGHT_PX, maxH), maxH)
-  return { w, h, x: west ? rect.x + rect.w - w : rect.x, y: north ? rect.y + rect.h - h : rect.y }
+  const { w, h } = constrainSize({
+    w: rect.w + (west ? -dx : dx),
+    h: rect.h + (north ? -dy : dy),
+  }, viewport, maxWidth)
+  const width = Math.min(w, availableW)
+  const height = Math.min(h, availableH)
+  return {
+    w: width, h: height,
+    x: west ? rect.x + rect.w - width : rect.x,
+    y: north ? rect.y + rect.h - height : rect.y,
+  }
 }

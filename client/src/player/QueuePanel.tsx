@@ -1,12 +1,10 @@
-import { useEffect, useRef, useState } from "react";
-import type { PointerEvent } from "react";
+import { useEffect, useRef } from "react";
+import { useQueueReorder } from "./useQueueReorder";
 import { useI18n } from "../lib/i18n";
 import { usePlayer } from "./PlayerContext";
 import PlayerIcon from "./PlayerIcon";
 
-const OPEN_FOCUS_DELAY_MS = 320
-const DRAG_SCROLL_EDGE_PX = 40
-const DRAG_SCROLL_STEP_PX = 8
+const OPEN_FOCUS_DELAY_MS = 320;
 
 export default function QueuePanel({
 	open,
@@ -16,14 +14,11 @@ export default function QueuePanel({
 	onClose: () => void;
 }) {
 	const { t } = useI18n();
-	const { queue, current, playing, setIndex, removeAt, moveItem, clear } =
+	const { queue, current, playing, setIndex, removeAt, clear } =
 		usePlayer();
 	const panelRef = useRef<HTMLDivElement>(null);
-	const listRef = useRef<HTMLDivElement>(null);
+	const { listProps, preview, announcement, shift, gripProps } = useQueueReorder(open);
 	const closeRef = useRef<HTMLButtonElement>(null);
-	const dragRef = useRef<{ from: number; to: number; y: number } | null>(null);
-	const [drag, setDrag] = useState<{ from: number; to: number } | null>(null);
-	const [announcement, setAnnouncement] = useState("");
 	const closeCallback = useRef(onClose);
 	closeCallback.current = onClose;
 
@@ -52,52 +47,6 @@ export default function QueuePanel({
 		};
 	}, [open]);
 
-	const isDragging = drag !== null;
-
-	// Reorder only on release so cancelling a gesture never changes playback order.
-	useEffect(() => {
-		if (!isDragging || !open) return;
-		let frame = 0;
-		const tick = () => {
-			const state = dragRef.current;
-			const list = listRef.current;
-			if (!state || !list) return;
-			const bounds = list.getBoundingClientRect();
-			if (state.y < bounds.top + DRAG_SCROLL_EDGE_PX) list.scrollTop -= DRAG_SCROLL_STEP_PX;
-			else if (state.y > bounds.bottom - DRAG_SCROLL_EDGE_PX) list.scrollTop += DRAG_SCROLL_STEP_PX;
-			const rows = Array.from(
-				list.querySelectorAll<HTMLElement>("[data-queue-index]"),
-			);
-			const target = rows.findIndex(
-				(row) => state.y < row.getBoundingClientRect().bottom,
-			);
-			state.to = target < 0 ? rows.length - 1 : target;
-			setDrag((previous) =>
-				previous?.to === state.to
-					? previous
-					: { from: state.from, to: state.to },
-			);
-			frame = requestAnimationFrame(tick);
-		};
-		frame = requestAnimationFrame(tick);
-		return () => cancelAnimationFrame(frame);
-	}, [isDragging, open]);
-
-	const cancelDrag = () => {
-		dragRef.current = null;
-		setDrag(null);
-	};
-	const finishDrag = (event: PointerEvent<HTMLButtonElement>) => {
-		const state = dragRef.current;
-		if (state && open) {
-			moveItem(state.from, state.to);
-			setAnnouncement(`${t("Moved to position")} ${state.to + 1}`);
-		}
-		cancelDrag();
-		if (event.currentTarget.hasPointerCapture(event.pointerId))
-			event.currentTarget.releasePointerCapture(event.pointerId);
-	};
-
 	return (
 		<>
 			<div
@@ -107,6 +56,7 @@ export default function QueuePanel({
 			/>
 			<div
 				id="player-queue"
+				data-no-ptr
 				className={`playerbar-queue ${open ? "is-open" : ""}`}
 				ref={panelRef}
 				role="dialog"
@@ -141,61 +91,22 @@ export default function QueuePanel({
 						<PlayerIcon name="close" />
 					</button>
 				</div>
-				<div className={`playerbar__queue-list ${isDragging ? "is-reordering" : ""}`} ref={listRef}>
+				<div
+					className={`playerbar__queue-list ${preview ? "is-reordering" : ""}`}
+					{...listProps}
+				>
 					{queue.map((track, index) => (
 						<div
 							key={index}
-							data-queue-index={index}
-							className={`queue-item ${index === current ? "queue-item--active" : ""} ${drag?.from === index ? "is-dragging" : ""} ${drag && drag.to === index && drag.from !== index ? `is-drop-target ${drag.from < index ? "is-drop-after" : ""}` : ""}`}
+							style={{ transform: shift(index) }}
+							className={`queue-item ${index === current ? "queue-item--active" : ""} ${preview?.from === index ? "is-dragging" : ""}`}
 						>
 							<button
 								type="button"
 								className="player-control queue-item__grip"
 								aria-label={`${t("Reorder")}: ${track.title || index + 1}`}
 								aria-describedby="queue-help"
-								onPointerDown={(event) => {
-									if (event.button !== 0) return;
-									event.currentTarget.setPointerCapture(event.pointerId);
-									dragRef.current = {
-										from: index,
-										to: index,
-										y: event.clientY,
-									};
-									setDrag({ from: index, to: index });
-								}}
-								onPointerMove={(event) => {
-									if (dragRef.current) dragRef.current.y = event.clientY;
-								}}
-								onPointerUp={finishDrag}
-								onPointerCancel={cancelDrag}
-								onLostPointerCapture={cancelDrag}
-								onKeyDown={(event) => {
-									if (
-										!["ArrowUp", "ArrowDown", "Home", "End"].includes(event.key)
-									)
-										return;
-									event.preventDefault();
-									event.stopPropagation();
-									const next =
-										event.key === "Home"
-											? 0
-											: event.key === "End"
-												? queue.length - 1
-												: Math.max(
-														0,
-														Math.min(
-															queue.length - 1,
-															index + (event.key === "ArrowUp" ? -1 : 1),
-														),
-													);
-									moveItem(index, next);
-									setAnnouncement(`${t("Moved to position")} ${next + 1}`);
-									requestAnimationFrame(() =>
-										listRef.current
-											?.querySelectorAll<HTMLButtonElement>(".queue-item__grip")
-											[next]?.focus(),
-									);
-								}}
+								{...gripProps(index)}
 							>
 								<PlayerIcon name="grip" />
 							</button>

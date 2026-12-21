@@ -1,5 +1,3 @@
-import './Viewer.css'
-
 type VideoViewerProps = {
   src?: string | null;
   title?: string;
@@ -10,7 +8,6 @@ export default function VideoViewer({ src, title }: VideoViewerProps) {
   return (
     <div className="media-frame">
       <video
-        key={src}
         className="video-frame"
         src={src}
         title={title ? `${title} (video)` : 'Video playback'}

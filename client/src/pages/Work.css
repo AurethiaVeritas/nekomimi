@@ -136,6 +136,7 @@
 }
 
 .work-hero__info {
+  --pill-padding-inline: 0.625rem;
   display: flex;
   flex-direction: column;
   gap: var(--space-lg);
@@ -154,6 +155,10 @@
 }
 
 @media (min-width: 480px) {
+  .work-hero__info {
+    --pill-padding-inline: 0.75rem;
+  }
+
   .work-hero__title {
     font-size: 1.75rem;
   }
@@ -242,7 +247,7 @@
 .work-hero__badge {
   display: inline-flex;
   align-items: center;
-  padding: 0.25rem 0.625rem;
+  padding: 0.25rem var(--pill-padding-inline);
   border: 1px solid transparent;
   border-radius: var(--radius-pill);
   font-size: 0.75rem;
@@ -273,19 +278,15 @@
 .work-hero__tags {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.375rem;
-}
-
-@media (min-width: 480px) {
-  .work-hero__tags {
-    gap: 0.5rem;
-  }
+  gap: inherit;
+  /* Match the visible space left by the text line height above the badge. */
+  margin-block-start: var(--space-2xs);
 }
 
 .work-hero__tag {
   display: inline-flex;
   align-items: center;
-  padding: 0.3rem 0.625rem;
+  padding: 0.3rem var(--pill-padding-inline);
   background: rgba(100, 116, 139, 0.12);
   border: 1px solid rgba(100, 116, 139, 0.2);
   border-radius: var(--radius-pill);
@@ -303,7 +304,7 @@
 
 @media (min-width: 480px) {
   .work-hero__tag {
-    padding: 0.375rem 0.75rem;
+    padding-block: 0.375rem;
     font-size: 0.8125rem;
   }
 }

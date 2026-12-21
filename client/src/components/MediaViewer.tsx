@@ -4,6 +4,7 @@ import Modal from './Modal'
 import PdfViewer from './PdfViewer'
 import TextViewer from './TextViewer'
 import VideoViewer from './VideoViewer'
+import './Viewer.css'
 
 type MediaViewerProps = { viewer: ViewerState; onClose: () => void }
 
